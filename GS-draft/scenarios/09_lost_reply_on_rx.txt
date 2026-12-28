@@ -1,0 +1,6 @@
+# Same as 08, but the loss is injected on the GS side (the reply is thrown away before the state machine sees it).
+fault lose_reply type=DONE id=0
+set_output 0 1
+expect outcome success
+expect counter result_reqs >= 1
+expect executions 1

@@ -1,0 +1,8 @@
+# Fault test 2: TWO flipped bits inside ONE codeword. SECDED detects but cannot correct: the STM32 answers
+# NACK 02 (FEC_UNCORRECTABLE) and the GS must resend the same packet (same MSG_ID).
+fault double_bit type=TC id=0 attempt=1 codeword=1 bit=0 bit2=5
+set_output 0 1
+expect outcome success
+expect counter nacks == 1
+expect counter retries == 1
+expect executions 1

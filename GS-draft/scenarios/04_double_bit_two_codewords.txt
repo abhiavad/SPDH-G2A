@@ -1,0 +1,7 @@
+# Two flipped bits, but in DIFFERENT codewords: each codeword sees a single error, so both are corrected.
+# (This is why "double bit" in the work package must mean two bits in the SAME codeword.)
+fault double_bit type=TC id=0 attempt=1 codeword=0 codeword2=1 same_codeword=false bit=0 bit2=5
+set_output 0 1
+expect outcome success
+expect sim fec_corrected 2
+expect counter nacks == 0

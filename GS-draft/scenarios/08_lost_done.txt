@@ -1,0 +1,6 @@
+# The command ran but DONE is lost. After 5 s the GS asks with RESULT_REQ instead of re-sending the command.
+sim lose_done_n=1
+set_output 0 1
+expect outcome success
+expect counter result_reqs >= 1
+expect executions 1

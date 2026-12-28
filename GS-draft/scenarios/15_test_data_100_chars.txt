@@ -1,0 +1,4 @@
+# TEST_DATA with the maximum length (100 characters = a 208-byte packet). DONE carries length and CRC-16 of
+# the text; the GS checks both.
+test_data A1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZA1bZ
+expect outcome success

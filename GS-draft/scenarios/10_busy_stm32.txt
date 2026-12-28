@@ -1,0 +1,6 @@
+# NACK 07: the STM32 is still busy with something else. That counts as an answer: wait, then try again.
+sim busy_for=+3
+ping
+expect outcome success
+expect counter nacks >= 1
+expect executions 1

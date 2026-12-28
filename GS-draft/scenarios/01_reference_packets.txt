@@ -1,0 +1,17 @@
+# The ICD 3.6 reference commands. With hex on you can compare the TX bytes with the ICD by eye:
+#   ping            02 01 00 00 01 10 07 98 4D 03
+#   set_output 0 1  02 01 01 00 03 00 1E 00 00 10 07 DE A2 03
+#   test_data A1bZ  02 07 02 00 04 14 84 13 04 06 18 05 50 63 89 03
+ping
+expect outcome success
+set_output 0 1
+expect outcome success
+expect output 0 1
+test_data A1bZ
+expect outcome success
+get_output 0
+expect outcome success
+get_fault_counters
+expect outcome success
+expect executions 5
+expect counter retries == 0
