@@ -30,7 +30,7 @@ The last line must say `0 wrong`.
 
 ## How a board uses it
 
-1. Once, on the bench: `provision()`.
+1. Once, on the bench: `recover()`, then `provision()`. It is refused while a command is not finished.
 2. At every start: `recover()` and `recordReset()`. Do what `recover()` answers.
 3. A command arrives: `accept()`. Send the ACK or NACK that it returns.
    After ACK 0x01 (duplicate), also call `getResult()`: if there is a result, send it.

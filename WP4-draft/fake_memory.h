@@ -10,6 +10,7 @@ struct FakeMemory : Memory {
     int bytesUntilPowerCut = -1;  // -1 means: no power cut
     bool failNextRead = false;
     bool failNextWrite = false;
+    bool failAllWrites = false;
 
     FakeMemory(bool flash) {
         isFlash = flash;
@@ -34,6 +35,7 @@ struct FakeMemory : Memory {
     }
 
     bool write(uint8_t slot, uint8_t offset, const uint8_t* data, uint8_t count) override {
+        if (failAllWrites) return false;
         if (failNextWrite) {
             failNextWrite = false;
             return false;

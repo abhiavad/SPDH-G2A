@@ -2,6 +2,7 @@
 // A restart  = make a new Fdir on the same fake memory.
 // A power cut = the fake memory stops after N bytes. We try every N.
 #include <stdio.h>
+#include <stdlib.h>
 #include "fake_memory.h"
 #include "fdir.h"
 
@@ -233,6 +234,43 @@ void testBadInput(bool isFlash) {
     checkAnswer(fdir.accept(1, TYPE_TC, tooLong, 101), false, ERR_INVALID_LENGTH, "101 bytes");
     checkAnswer(fdir.accept(1, TYPE_TC, tooLong, 0), false, ERR_INVALID_LENGTH, "0 bytes");
     checkAnswer(fdir.accept(0xFF, TYPE_TC, OUTPUT_ON, 3), false, ERR_INVALID_COMMAND, "ID FF");
+    checkAnswer(fdir.accept(1, 0x05, OUTPUT_ON, 3), false, ERR_INVALID_COMMAND, "telemetry is not a command");
+}
+
+void testProvisionWhileBusy(bool isFlash) {
+    FakeMemory memory(isFlash);
+    Fdir fdir(memory, NODE_STM32);
+    fdir.provision();
+    store(fdir, 1);
+    check(!fdir.provision(), "refused while STORED");
+    fdir.markProcessing(1);
+    check(!fdir.provision(), "refused while PROCESSING");
+    fdir.giveUp(1, true);
+    check(!fdir.provision(), "refused after an uncertain result");
+    fdir.reconcile(1, RESULT_ON, 4);
+    check(fdir.provision(), "allowed when the command is finished");
+
+    // A person must be able to repair a damaged memory.
+    store(fdir, 1);
+    memory.cells[1][20] ^= 1;
+    Fdir restarted(memory, NODE_STM32);
+    check(restarted.recover() == ACTION_STOP, "memory is damaged");
+    check(restarted.provision(), "allowed when the memory is damaged");
+    store(restarted, 1);
+}
+
+void testResultSentTwice(bool isFlash) {
+    FakeMemory memory(isFlash);
+    Fdir fdir(memory, NODE_STM32);
+    fdir.provision();
+    finish(fdir, 1);
+    const uint8_t RESULT_OFF[4] = {0x00, 0x03, 0x00, 0x00};
+    check(fdir.complete(1, RESULT_ON, 4) == ERR_NONE, "the same result again is fine");
+    check(fdir.complete(1, RESULT_OFF, 4) == ERR_ID_CONFLICT, "a different result is reported");
+    uint8_t result[MAX_RESULT];
+    uint8_t length;
+    fdir.getResult(1, result, length);
+    check(memcmp(result, RESULT_ON, 4) == 0, "the first result is kept");
 }
 
 // ---------------------------------------------------------------- restart while PROCESSING
@@ -262,6 +300,21 @@ void testRestartNotReplaySafe(bool isFlash) {
     uint8_t length;
     restarted.getResult(1, result, length);
     check(result[0] == RESULT_UNCERTAIN && result[2] == ERR_UNCERTAIN, "result 0x04, error 0x14");
+}
+
+void testUncertainCannotBeSaved(bool isFlash) {
+    FakeMemory memory(isFlash);
+    Fdir fdir(memory, NODE_NANO);
+    fdir.provision();
+    uint8_t fireThruster[2] = {0x63, 0x02};  // invented command
+    fdir.accept(1, TYPE_TC, fireThruster, 2);
+    fdir.markProcessing(1);
+
+    memory.failAllWrites = true;
+    Fdir restarted(memory, NODE_NANO);
+    check(restarted.recover() == ACTION_STOP, "cannot write down 0x04: stop");
+    memory.failAllWrites = false;
+    check(restarted.markProcessing(1) == ERR_STORAGE, "the command may not run again");
 }
 
 // ---------------------------------------------------------------- the Nano is silent
@@ -370,6 +423,64 @@ void testPowerCutDuringCounter(bool isFlash) {
     }
 }
 
+// ---------------------------------------------------------------- long random test
+
+// Send IDs 0 to 254, while the power fails at random moments.
+void testRandomPowerCuts(bool isFlash) {
+    srand(4901);  // always the same "random" numbers, so that we can repeat a problem
+    int powerCuts = 0;
+
+    for (int session = 0; session < 20; session++) {
+        FakeMemory memory(isFlash);
+        Fdir* fdir = new Fdir(memory, NODE_NANO);
+        fdir->provision();
+
+        for (int id = 0; id <= 254; id++) {
+            uint8_t state = rand() % 2;
+            uint8_t command[3] = {0x03, 0x00, state};
+            uint8_t result[4] = {0x00, 0x03, 0x00, state};
+            bool promised = false;  // did we send ACK_STORED?
+            bool done = false;
+
+            for (int attempt = 0; attempt < 200 && !done; attempt++) {
+                if (rand() % 2 == 0) memory.bytesUntilPowerCut = rand() % 500;
+
+                // Try to do the whole command. Stop at the first thing that fails.
+                if (!promised) promised = fdir->accept(id, TYPE_TC, command, 3).ack;
+                Record saved;
+                if (promised && fdir->retrieve(id, saved) == ERR_NONE) {
+                    check(memcmp(saved.payload, command, 3) == 0, "always the right command");
+                    if (fdir->markProcessing(id) == ERR_NONE) {
+                        done = fdir->complete(id, result, 4) == ERR_NONE;
+                    }
+                }
+
+                // Is the power gone? Then restart the board.
+                if (memory.bytesUntilPowerCut == 0) {
+                    powerCuts++;
+                    memory.bytesUntilPowerCut = -1;
+                    delete fdir;
+                    fdir = new Fdir(memory, NODE_NANO);
+                    check(fdir->recover() != ACTION_STOP, "a power cut never damages the memory");
+                }
+
+                uint8_t savedResult[MAX_RESULT];
+                uint8_t length;
+                uint8_t error = fdir->getResult(id, savedResult, length);
+                if (promised) check(error != ERR_UNKNOWN_ID, "a promised command is never forgotten");
+                if (done) check(error == ERR_NONE, "a saved result is never lost");
+                if (error == ERR_NONE) {
+                    check(length == 4 && memcmp(savedResult, result, 4) == 0, "the right result");
+                    done = true;
+                }
+            }
+            check(done, "every command is finished in the end");
+        }
+        delete fdir;
+    }
+    printf("    %d commands, %d power cuts\n", 20 * 255, powerCuts);
+}
+
 // ---------------------------------------------------------------- run everything
 
 void run(const char* name, void (*test)(bool), bool isFlash) {
@@ -394,13 +505,17 @@ int main() {
         run("duplicate, conflict and old ID", testDuplicateAndOldIds, isFlash);
         run("busy", testBusy, isFlash);
         run("bad input", testBadInput, isFlash);
+        run("provision while busy", testProvisionWhileBusy, isFlash);
+        run("result sent twice", testResultSentTwice, isFlash);
         run("restart during PROCESSING, Nano", testRestartNano, isFlash);
         run("the same, not replay-safe", testRestartNotReplaySafe, isFlash);
+        run("the same, and 0x04 cannot be saved", testUncertainCannotBeSaved, isFlash);
         run("Nano silent: 0x03 or 0x04", testGiveUp, isFlash);
         run("reconcile after 0x04", testReconcile, isFlash);
         run("final-frame flag cannot be saved", testFlagCannotBeSaved, isFlash);
         run("reset counter", testResetCounter, isFlash);
         run("power cut at every byte of the counter", testPowerCutDuringCounter, isFlash);
+        run("many commands with random power cuts", testRandomPowerCuts, isFlash);
     }
     printf("%d checks, %d wrong\n", checksDone, checksFailed);
     return checksFailed == 0 ? 0 : 1;

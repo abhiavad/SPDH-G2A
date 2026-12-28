@@ -25,6 +25,12 @@ bool Fdir::isUncertain() {
     return record.state == STATE_FAILED && record.result[0] == RESULT_UNCERTAIN;
 }
 
+// Is there a command that is not finished, or that nobody knows the end of?
+bool Fdir::isBusy() {
+    if (record.state == STATE_EMPTY) return false;
+    return !isFinished() || isUncertain();
+}
+
 // Is the memory fine, and is this the command we are working on?
 uint8_t Fdir::checkId(uint8_t id) {
     if (!memoryOk) return ERR_STORAGE;
@@ -54,6 +60,8 @@ bool Fdir::save(Record& next) {
 // ---------------------------------------------------------------- start of the board
 
 bool Fdir::provision() {
+    // Never wipe a command that we promised to do.
+    if (memoryOk && isBusy()) return false;
     memoryOk = false;
 
     // First make all the old data invalid.
@@ -110,7 +118,10 @@ Action Fdir::recover() {
 
     // Not safe to do twice, and we do not know if it was done.
     uint8_t result[3] = {RESULT_UNCERTAIN, record.payload[0], ERR_UNCERTAIN};
-    if (saveResult(result, 3) != ERR_NONE) return ACTION_STOP;
+    if (saveResult(result, 3) != ERR_NONE) {
+        memoryOk = false;  // we could not write it down, so block everything
+        return ACTION_STOP;
+    }
     return ACTION_REPORT_RESULT;
 }
 
@@ -121,8 +132,9 @@ Answer Fdir::accept(uint8_t id, uint8_t type, const uint8_t* payload, uint8_t le
     // 1. Is my memory damaged?
     if (!memoryOk) return {false, ERR_STORAGE};
 
-    // The communication code should already have checked these two.
+    // The communication code should already have checked these three.
     if (id == 0xFF) return {false, ERR_INVALID_COMMAND};
+    if (type != TYPE_TC && type != TYPE_TEST_DATA) return {false, ERR_INVALID_COMMAND};
     if (length == 0 || length > MAX_PAYLOAD) return {false, ERR_INVALID_LENGTH};
 
     // 2. If I am EMPTY, any ID is fine. Otherwise compare with what I have.
@@ -134,7 +146,7 @@ Answer Fdir::accept(uint8_t id, uint8_t type, const uint8_t* payload, uint8_t le
             return {false, ERR_ID_CONFLICT};   // 4. same ID, different data
         }
         if (id < record.id) return {false, ERR_UNKNOWN_ID};              // 5. old ID
-        if (!isFinished() || isUncertain()) return {false, ERR_BUSY};    // 6. busy
+        if (isBusy()) return {false, ERR_BUSY};                          // 6. busy
     }
 
     // 7. It is new and I am free: save it.
@@ -212,7 +224,12 @@ uint8_t Fdir::complete(uint8_t id, const uint8_t* result, uint8_t length) {
     uint8_t error = checkId(id);
     if (error != ERR_NONE) return error;
     if (isUncertain()) return ERR_UNCERTAIN;  // only reconcile() may change this
-    if (isFinished()) return ERR_NONE;        // the result was sent twice: keep the first one
+    if (isFinished()) {
+        // The result was sent twice. Keep the first one, and report it if they differ.
+        bool same = length == record.resultLength && memcmp(result, record.result, length) == 0;
+        if (same) return ERR_NONE;
+        return ERR_ID_CONFLICT;
+    }
     if (record.state != STATE_PROCESSING) return ERR_UNKNOWN_ID;
     return saveResult(result, length);
 }

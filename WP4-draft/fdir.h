@@ -40,6 +40,7 @@ public:
     Fdir(Memory& memory, Node node);
 
     // Bench only: wipe everything and write the first EMPTY record.
+    // Call recover() first. Refused while a command is not finished.
     bool provision();
 
     // Call both once at every start.
@@ -59,6 +60,7 @@ public:
     uint8_t markFinalTxPossible(uint8_t id);
 
     // Save the result (the decoded DONE payload).
+    // The same result again is fine. A different one gives ERR_ID_CONFLICT.
     uint8_t complete(uint8_t id, const uint8_t* result, uint8_t length);
 
     // STM32: the Nano is silent and all retries are used. Saves result 0x03 or 0x04.
@@ -79,6 +81,7 @@ private:
     uint8_t saveResult(const uint8_t* result, uint8_t length);
     bool isFinished();
     bool isUncertain();
+    bool isBusy();
 
     Memory& memory;
     Node node;
