@@ -1,0 +1,9 @@
+# After UNCERTAIN the operator can say `resend`: the same content goes out again under a NEW MSG_ID.
+sim go_silent=1
+set_output 0 1
+expect state UNCERTAIN
+sim go_silent=0
+resend
+expect state IDLE
+expect outcome success
+expect output 0 1
