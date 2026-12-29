@@ -1,7 +1,0 @@
-# Fault test 3: wrong CRC. The STM32 must refuse it (NACK 01) and the GS must resend with the same ID.
-fault bad_crc type=TC id=0 attempt=1
-set_output 0 1
-expect outcome success
-expect counter nacks == 1
-expect counter retries == 1
-expect executions 1

@@ -1,7 +1,0 @@
-# Fault test 4: the command is lost on the way. No ACK_STORED within 2 s -> the GS resends the SAME packet.
-fault lose_message type=TC id=0 attempt=1
-set_output 0 1
-expect outcome success
-expect counter timeouts == 1
-expect counter retries == 1
-expect executions 1

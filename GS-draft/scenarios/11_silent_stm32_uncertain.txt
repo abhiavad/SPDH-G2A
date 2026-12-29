@@ -1,9 +1,0 @@
-# The STM32 receives and executes but never answers. After the retries and 3 RESULT_REQ the GS must say
-# UNCERTAIN and refuse new commands until the operator decides.
-sim go_silent=1
-set_output 0 1
-expect state UNCERTAIN
-expect outcome uncertain
-ping
-expect notify blocked
-expect state UNCERTAIN

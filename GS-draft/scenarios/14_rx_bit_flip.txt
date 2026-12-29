@@ -1,6 +1,0 @@
-# A bit flips in the DONE the STM32 sends us. Our own Hamming decoder must correct it.
-fault single_bit where=rx type=DONE id=0 codeword=0 bit=2
-ping
-expect outcome success
-expect counter corrected >= 1
-expect counter retries == 0

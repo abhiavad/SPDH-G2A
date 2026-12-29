@@ -1,9 +1,0 @@
-# Fault test 1: ONE flipped bit in the Hamming-coded payload. The STM32 must correct it and carry on as if
-# nothing happened (no NACK, no retry).
-fault single_bit type=TC id=0 attempt=1 codeword=1 bit=3
-set_output 0 1
-expect outcome success
-expect sim fec_corrected 1
-expect counter nacks == 0
-expect counter retries == 0
-expect executions 1

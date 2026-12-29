@@ -1,5 +1,5 @@
 # Ground station: send one message over UART and read the bytes back.
-# New in this version: a menu to choose the message, and prints that show each step.
+# New in this version: replies are explained in words (ACK_STORED, NACK, DONE).
 import sys
 
 import serial
@@ -13,6 +13,9 @@ SOF = b"\x02"     # start of every packet
 EOF = b"\x03"     # end of every packet
 
 TYPE_TC = 0x01         # packet type: telecommand
+TYPE_ACK_STORED = 0x02  # packet type: "I saved your command"
+TYPE_NACK = 0x03       # packet type: "I refuse this"
+TYPE_DONE = 0x04       # packet type: final result
 TYPE_TEST_DATA = 0x07  # packet type: test text
 
 CMD_PING = 0x01                # command codes, used inside a telecommand
@@ -21,7 +24,54 @@ CMD_SET_OUTPUT = 0x03
 CMD_GET_OUTPUT = 0x04
 CMD_GET_FAULT_COUNTERS = 0x05
 
+# Dictionaries: look up a number, get its meaning (ICD section 3.4 and 3.5)
+COMMAND_NAMES = {
+    0x00: "TEST_DATA",
+    0x01: "PING",
+    0x02: "GET_STATUS",
+    0x03: "SET_OUTPUT",
+    0x04: "GET_OUTPUT",
+    0x05: "GET_FAULT_COUNTERS",
+}
+RESULT_NAMES = {
+    0x00: "success",
+    0x01: "unsupported command",
+    0x02: "execution failed",
+    0x03: "confirmed transfer or storage failure",
+    0x04: "uncertain outcome, do not repeat blindly",
+}
+STATE_NAMES = {0x00: "OFF", 0x01: "ON"}
+ERROR_NAMES = {
+    0x00: "no error",
+    0x01: "CRC error",
+    0x02: "Hamming error that cannot be corrected",
+    0x03: "sequence error",
+    0x04: "invalid length or framing",
+    0x05: "unsupported version",
+    0x06: "invalid command",
+    0x07: "receiver busy",
+    0x08: "execution error",
+    0x09: "message timeout",
+    0x0A: "invalid character",
+    0x0B: "link timeout",
+    0x0C: "sensor error",
+    0x0D: "storage error",
+    0x0E: "reset detected",
+    0x0F: "invalid flags",
+    0x10: "CAN bus-off",
+    0x11: "heartbeat missing",
+    0x12: "storage full",
+    0x13: "ID conflict",
+    0x14: "uncertain recovery",
+    0x15: "invalid parameter",
+    0x16: "unknown or stale message ID",
+}
+
+# Where the 8 data bits sit in a Hamming codeword (ICD section 3.5)
+DATA_POSITIONS = [3, 5, 6, 7, 9, 10, 11, 12]
+
 OUTPUT_ID = 0x00  # the only output in the demo
+MAX_LENGTH = 100  # most original payload bytes allowed in one packet
 
 
 def hex_text(data):
@@ -55,9 +105,8 @@ def hamming_encode(byte):
     bits = [0] * 14
 
     # Place the 8 data bits, starting with bit 0.
-    data_positions = [3, 5, 6, 7, 9, 10, 11, 12]
     for i in range(8):
-        bits[data_positions[i]] = (byte >> i) & 1
+        bits[DATA_POSITIONS[i]] = (byte >> i) & 1
 
     # Each check bit makes the number of 1s in its group even.
     bits[1] = bits[3] ^ bits[5] ^ bits[7] ^ bits[9] ^ bits[11]
@@ -71,6 +120,50 @@ def hamming_encode(byte):
     for position in range(1, 14):
         word = word | (bits[position] << (position - 1))
     return word.to_bytes(2, "big")
+
+
+def hamming_decode(codeword):
+    """Turn 2 received bytes back into 1 payload byte. Return None if that fails."""
+    word = int.from_bytes(codeword, "big")
+    if word >> 13 != 0:
+        show(f"Hamming: {hex_text(codeword)} uses bits that must be zero")
+        return None
+
+    # Unpack the number into one slot per position. Slot 0 stays unused.
+    bits = [0] * 14
+    for position in range(1, 14):
+        bits[position] = (word >> (position - 1)) & 1
+
+    # Repeat the four checks. Adding up the ones that fail gives the position.
+    wrong_position = 0
+    for check in [1, 2, 4, 8]:
+        ones = 0
+        for position in range(1, 13):
+            if position & check:
+                ones = ones + bits[position]
+        if ones % 2 == 1:
+            wrong_position = wrong_position + check
+
+    # The total number of 1s tells us if one bit flipped (odd) or two (even).
+    total_is_odd = sum(bits) % 2 == 1
+
+    if wrong_position == 0 and not total_is_odd:
+        result = "no error"
+    elif total_is_odd and wrong_position <= 12:
+        if wrong_position == 0:
+            wrong_position = 13  # only the overall check bit itself is wrong
+        bits[wrong_position] = 1 - bits[wrong_position]
+        result = f"position {wrong_position} was wrong and is repaired"
+    else:
+        show(f"Hamming: {hex_text(codeword)} has more than one wrong bit")
+        return None
+
+    # Collect the 8 data bits again.
+    byte = 0
+    for i in range(8):
+        byte = byte | (bits[DATA_POSITIONS[i]] << i)
+    show(f"Hamming: {hex_text(codeword)} becomes {byte:02X}, {result}")
+    return byte
 
 
 def build_packet(packet_type, msg_id, payload):
@@ -92,6 +185,112 @@ def build_packet(packet_type, msg_id, payload):
         show(f"Hamming: {byte:02X} becomes {hex_text(codeword)}")
 
     return SOF + header + encoded + crc + EOF
+
+
+def read_packet(link):
+    """Read one packet and split it into fields. Return None if that fails."""
+    # Wait for the start byte. Anything before it is skipped.
+    start = link.read(1)
+    while start != SOF:
+        if start == b"":
+            print("No packet: nothing arrived in time.")
+            return None
+        show(f"Skipped {hex_text(start)}, because it is not a start byte")
+        start = link.read(1)
+    show(f"Start byte found:  {hex_text(start)}")
+
+    # The next 4 bytes are always TYPE, MSG_ID and LENGTH.
+    header = link.read(4)
+    if len(header) < 4:
+        print("Rejected: the packet stopped inside the header.")
+        return None
+    length = int.from_bytes(header[2:4], "big")
+    show(f"Header:            {hex_text(header)}, so the length is {length}")
+    if length > MAX_LENGTH:
+        print("Rejected: the length is above 100.")
+        return None
+
+    # The length tells us how many bytes are still to come.
+    remaining = 2 * length + 3
+    rest = link.read(remaining)
+    show(f"Still to read:     2 x {length} + 3 = {remaining} bytes, got {len(rest)}")
+    if len(rest) < remaining:
+        print("Rejected: the packet stopped too early.")
+        return None
+
+    # Cut the rest into payload, CRC (2 bytes) and end byte (1 byte).
+    encoded = rest[:-3]
+    crc = rest[-3:-1]
+    end = rest[-1:]
+    show(f"Encoded payload:   {hex_text(encoded)}")
+    show(f"CRC:               {hex_text(crc)}")
+    show(f"End byte:          {hex_text(end)}")
+    if end != EOF:
+        print("Rejected: the last byte is not the end byte 03.")
+        return None
+
+    return header, encoded, crc
+
+
+def check_packet(header, encoded, crc):
+    """Repair the payload and check the CRC. Return the payload, or None."""
+    # Decode 2 bytes at a time.
+    payload = b""
+    for i in range(0, len(encoded), 2):
+        byte = hamming_decode(encoded[i:i + 2])
+        if byte is None:
+            print("Rejected: Hamming cannot repair the payload.")
+            return None
+        payload = payload + bytes([byte])
+
+    # Calculate the CRC ourselves and compare it with the one we received.
+    our_crc = crc16(header + payload).to_bytes(2, "big")
+    show(f"CRC received: {hex_text(crc)}, CRC calculated: {hex_text(our_crc)}")
+    if our_crc != crc:
+        print("Rejected: the CRC does not match.")
+        return None
+
+    return payload
+
+
+def explain_done(payload):
+    """Turn the payload of a DONE packet into a readable sentence."""
+    result = payload[0]
+    command = payload[1]
+    data = payload[2:]
+    show(f"Result code {result:02X}, command {command:02X}, data: {hex_text(data)}")
+
+    text = "DONE: " + COMMAND_NAMES.get(command, "unknown command")
+    text = text + ", " + RESULT_NAMES.get(result, "unknown result")
+
+    # After a failure, the data is one error code.
+    if result != 0x00 and len(data) == 1:
+        return text + f", error {data[0]:02X} ({ERROR_NAMES.get(data[0], 'unknown')})"
+
+    # After SET_OUTPUT or GET_OUTPUT, the data is the output ID and its state.
+    if command in [CMD_SET_OUTPUT, CMD_GET_OUTPUT] and len(data) == 2:
+        return text + f", output {data[0]} is {STATE_NAMES.get(data[1], 'unknown')}"
+
+    # Other result data is not explained yet, so show the bytes.
+    if len(data) > 0:
+        return text + f", data {hex_text(data)}"
+    return text
+
+
+def explain_reply(packet_type, payload):
+    """Turn a checked packet into a readable sentence (ICD section 3.2)."""
+    if packet_type == TYPE_ACK_STORED and payload == b"\x00":
+        return "ACK_STORED: the STM32 saved the command"
+    if packet_type == TYPE_ACK_STORED and payload == b"\x01":
+        return "ACK_STORED: the STM32 already had this identical command"
+    if packet_type == TYPE_NACK and len(payload) == 1:
+        error = payload[0]
+        return f"NACK: refused, error {error:02X} ({ERROR_NAMES.get(error, 'unknown')})"
+    if packet_type == TYPE_DONE and len(payload) >= 2:
+        return explain_done(payload)
+    if packet_type in [TYPE_TC, TYPE_TEST_DATA]:
+        return "This is our own message coming back, not a reply"
+    return f"Type {packet_type:02X} with payload {hex_text(payload)} is not explained yet"
 
 
 def choose_message():
@@ -119,7 +318,7 @@ def choose_message():
         return TYPE_TC, bytes([CMD_GET_FAULT_COUNTERS])
     if choice == "6":
         text = input("Text (1 to 100 letters and digits): ")
-        if len(text) > 100 or not text.isascii() or not text.isalnum():
+        if len(text) > MAX_LENGTH or not text.isascii() or not text.isalnum():
             sys.exit("Use 1 to 100 characters: A-Z, a-z, 0-9. Nothing was sent.")
         return TYPE_TEST_DATA, text.encode("ascii")
 
@@ -140,22 +339,48 @@ print()
 print("--- 2. Build ---")
 packet = build_packet(packet_type, MSG_ID, payload)
 show(f"Complete packet:  {hex_text(packet)}")
+show(f"Packet length:    8 + 2 x {len(payload)} = {len(packet)} bytes")
 
 print()
-print("--- 3. Send and read back ---")
+print("--- 3. Send ---")
 link = serial.serial_for_url(
     PORT,
     baudrate=115200,
     bytesize=serial.EIGHTBITS,
     parity=serial.PARITY_EVEN,
     stopbits=serial.STOPBITS_ONE,
-    timeout=1,
+    timeout=2,  # seconds, from the ICD
 )
 
-link.write(packet)
-reply = link.read(len(packet))
+link.write(packet) #normal operations
+#link.write(bytes.fromhex("02 02 01 00 01 00 00 10 0A 03")) #forcing response: ACK_STORED: The STM32 saved the command
+#link.write(bytes.fromhex("02 03 01 00 01 10 07 AA 7A 03")) #forcing response: NACK: refused, error 01 (CRC error)
+#link.write(bytes.fromhex("02 04 01 00 04 00 00 00 1E 00 00 10 07 46 45 03")) #forcing response: DONE: SET_OUTPUT, success, output 0 is ON
+#link.write(bytes.fromhex("02 04 01 00 03 10 19 00 1E 00 4B 54 4F 03")) #forcing response: DONE: SET_OUTPUT, execution failed, error 08 (execution error)
+
+print("Sent:", hex_text(packet))
+
+print()
+print("--- 4. Read ---")
+received = read_packet(link)
 link.close()
 
-print("Sent:    ", hex_text(packet))
-print("Received:", hex_text(reply))
-print("Same bytes?", reply == packet)
+if received is None:
+    sys.exit("No valid packet was received.")
+
+header, encoded, crc = received
+
+print()
+print("--- 5. Repair and check ---")
+received_payload = check_packet(header, encoded, crc)
+
+if received_payload is None:
+    sys.exit("No valid packet was received.")
+
+print("Received payload:", hex_text(received_payload))
+
+print()
+print("--- 6. Meaning ---")
+reply_type = header[0]
+reply_id = header[1]
+print(f"Message ID {reply_id}:", explain_reply(reply_type, received_payload))

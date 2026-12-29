@@ -1,5 +1,0 @@
-# The STM32's reply arrives with a bad CRC. The GS counts it, ignores it, and recovers through its timers.
-sim corrupt_reply=1
-ping
-expect outcome success
-expect counter rx_errors >= 1

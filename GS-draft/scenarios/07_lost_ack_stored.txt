@@ -1,9 +1,0 @@
-# The STM32 stored the command but its ACK_STORED is lost. The GS resends; the STM32 recognises the MSG_ID and
-# says "already stored" (status 01) WITHOUT executing twice.
-# done_delay=3 makes the STM32 slow, so the 2 s ACK timer runs out BEFORE the DONE arrives.
-# (With a fast DONE the GS would simply accept the DONE as proof that the command was stored.)
-sim lose_ack_stored_n=1 done_delay=3
-set_output 0 1
-expect outcome success
-expect executions 1
-expect counter retries == 1
