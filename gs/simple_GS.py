@@ -1,5 +1,5 @@
 # Ground station: send one message over UART and read the bytes back.
-# New in this version: replies are explained in words (ACK_STORED, NACK, DONE).
+# New in this version: status, counters and health reports are explained in words.
 import sys
 
 import serial
@@ -16,6 +16,7 @@ TYPE_TC = 0x01         # packet type: telecommand
 TYPE_ACK_STORED = 0x02  # packet type: "I saved your command"
 TYPE_NACK = 0x03       # packet type: "I refuse this"
 TYPE_DONE = 0x04       # packet type: final result
+TYPE_TM = 0x05         # packet type: health report (housekeeping)
 TYPE_TEST_DATA = 0x07  # packet type: test text
 
 CMD_PING = 0x01                # command codes, used inside a telecommand
@@ -41,6 +42,10 @@ RESULT_NAMES = {
     0x04: "uncertain outcome, do not repeat blindly",
 }
 STATE_NAMES = {0x00: "OFF", 0x01: "ON"}
+HEALTH_NAMES = {0x00: "healthy", 0x01: "degraded", 0x02: "error"}
+NODE_NAMES = {0x01: "STM32", 0x02: "Nano"}
+# Status flags: bit 0 is the first name, bit 1 the second, and so on.
+FLAG_NAMES = ["ready", "receiving a message", "IMU available", "CAN error", "previous reset"]
 ERROR_NAMES = {
     0x00: "no error",
     0x01: "CRC error",
@@ -253,6 +258,47 @@ def check_packet(header, encoded, crc):
     return payload
 
 
+def read_number(data, start, size):
+    """Read one number of some bytes, high byte first."""
+    return int.from_bytes(data[start:start + size], "big")
+
+
+def explain_status(data):
+    """Explain the 6 data bytes of GET_STATUS (ICD section 3.4)."""
+    health = HEALTH_NAMES.get(data[0], "unknown")
+    flags = []
+    for bit in range(5):
+        if (data[1] >> bit) & 1:
+            flags.append(FLAG_NAMES[bit])
+    uptime = read_number(data, 2, 2)
+    waiting = read_number(data, 4, 2)
+    return f"{health}, flags: {flags}, running for {uptime} s, {waiting} records waiting"
+
+
+def explain_counters(data):
+    """Explain five counters of 4 bytes each (ICD section 3.4)."""
+    return (
+        f"resets {read_number(data, 0, 4)}, "
+        f"resends {read_number(data, 4, 4)}, "
+        f"faulty messages {read_number(data, 8, 4)}, "
+        f"repaired codewords {read_number(data, 12, 4)}, "
+        f"storage errors {read_number(data, 16, 4)}"
+    )
+
+
+def explain_housekeeping(payload):
+    """Explain the 27 bytes of a health report (ICD section 3.4)."""
+    node = NODE_NAMES.get(payload[0], "unknown node")
+    health = HEALTH_NAMES.get(payload[1], "unknown")
+    last_error = ERROR_NAMES.get(payload[2], "unknown")
+    return (
+        f"HEALTH REPORT from {node}: {health}, last error: {last_error}, "
+        + explain_counters(payload[3:23])
+        + f", records waiting {read_number(payload, 23, 2)}"
+        + f", CAN error counters: transmit {payload[25]}, receive {payload[26]}"
+    )
+
+
 def explain_done(payload):
     """Turn the payload of a DONE packet into a readable sentence."""
     result = payload[0]
@@ -271,7 +317,15 @@ def explain_done(payload):
     if command in [CMD_SET_OUTPUT, CMD_GET_OUTPUT] and len(data) == 2:
         return text + f", output {data[0]} is {STATE_NAMES.get(data[1], 'unknown')}"
 
-    # Other result data is not explained yet, so show the bytes.
+    # The other commands each have their own result data.
+    if command == CMD_GET_STATUS and len(data) == 6:
+        return text + ", " + explain_status(data)
+    if command == CMD_GET_FAULT_COUNTERS and len(data) == 20:
+        return text + ", " + explain_counters(data)
+    if command == 0x00 and len(data) == 4:
+        return text + f", {read_number(data, 0, 2)} characters, CRC of the text {hex_text(data[2:4])}"
+
+    # Anything unexpected: show the bytes instead of guessing.
     if len(data) > 0:
         return text + f", data {hex_text(data)}"
     return text
@@ -288,9 +342,11 @@ def explain_reply(packet_type, payload):
         return f"NACK: refused, error {error:02X} ({ERROR_NAMES.get(error, 'unknown')})"
     if packet_type == TYPE_DONE and len(payload) >= 2:
         return explain_done(payload)
+    if packet_type == TYPE_TM and len(payload) == 27:
+        return explain_housekeeping(payload)
     if packet_type in [TYPE_TC, TYPE_TEST_DATA]:
         return "This is our own message coming back, not a reply"
-    return f"Type {packet_type:02X} with payload {hex_text(payload)} is not explained yet"
+    return f"Type {packet_type:02X} with payload {hex_text(payload)} is not a known reply"
 
 
 def choose_message():
@@ -352,11 +408,16 @@ link = serial.serial_for_url(
     timeout=2,  # seconds, from the ICD
 )
 
-link.write(packet) #normal operations
+link.write(packet)
+#---forcing response---
 #link.write(bytes.fromhex("02 02 01 00 01 00 00 10 0A 03")) #forcing response: ACK_STORED: The STM32 saved the command
 #link.write(bytes.fromhex("02 03 01 00 01 10 07 AA 7A 03")) #forcing response: NACK: refused, error 01 (CRC error)
 #link.write(bytes.fromhex("02 04 01 00 04 00 00 00 1E 00 00 10 07 46 45 03")) #forcing response: DONE: SET_OUTPUT, success, output 0 is ON
 #link.write(bytes.fromhex("02 04 01 00 03 10 19 00 1E 00 4B 54 4F 03")) #forcing response: DONE: SET_OUTPUT, execution failed, error 08 (execution error)
+#---playing STM---
+#link.write(build_packet(TYPE_DONE, 1, bytes.fromhex("00 02 00 01 00 78 00 00")))
+#link.write(build_packet(TYPE_DONE, 1, bytes.fromhex("00 05 00 00 00 01 00 00 00 03 00 00 00 02 00 00 00 05 00 00 00 00")))
+#link.write(build_packet(TYPE_TM, 255, bytes.fromhex("02 00 00 00 00 00 01" + " 00" * 20)))
 
 print("Sent:", hex_text(packet))
 
