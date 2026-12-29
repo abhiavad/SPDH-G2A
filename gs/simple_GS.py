@@ -1,11 +1,14 @@
 # Ground station: send one message over UART and read the bytes back.
-# New in this version: status, counters and health reports are explained in words.
+# New in this version: every message is saved in a log file.
+import os
 import sys
+from datetime import datetime
 
 import serial
 
 PORT = "loop://"  # pretend port, no hardware. Later: a real one, such as "COM3"
 MSG_ID = 0         # message ID, set by hand for now
+LOG_FILE = "gs_log.csv"  # created in the folder where you run the script
 SHOW_STEPS = True  # set to False to hide the explanation prints
 
 # Fixed values from the ICD (section 3.2 and 3.4)
@@ -349,6 +352,30 @@ def explain_reply(packet_type, payload):
     return f"Type {packet_type:02X} with payload {hex_text(payload)} is not a known reply"
 
 
+def explain_command(packet_type, payload):
+    """Describe in words what we are sending."""
+    if packet_type == TYPE_TEST_DATA:
+        return "TEST_DATA: " + payload.decode("ascii")
+    text = COMMAND_NAMES[payload[0]]
+    if payload[0] == CMD_SET_OUTPUT:
+        text = text + f": output {payload[1]} to {STATE_NAMES[payload[2]]}"
+    return text
+
+
+def log(direction, msg_id, packet, payload, meaning):
+    """Add one line to the log file."""
+    time = datetime.now().isoformat(sep=" ", timespec="milliseconds")
+    is_new_file = not os.path.exists(LOG_FILE)
+
+    with open(LOG_FILE, "a") as file:
+        if is_new_file:
+            file.write("time;direction;message ID;packet bytes;decoded payload;meaning\n")
+        fields = [time, direction, str(msg_id), hex_text(packet), hex_text(payload), meaning]
+        file.write(";".join(fields) + "\n")
+
+    show(f"Saved in {LOG_FILE}: {direction} at {time}")
+
+
 def choose_message():
     """Ask the operator what to send. Return the packet type and the payload."""
     print("1 = PING")
@@ -408,7 +435,10 @@ link = serial.serial_for_url(
     timeout=2,  # seconds, from the ICD
 )
 
-link.write(packet)
+# Log first: if the log file cannot be written, nothing is sent.
+log("SENT", MSG_ID, packet, payload, explain_command(packet_type, payload))
+
+#link.write(packet)
 #---forcing response---
 #link.write(bytes.fromhex("02 02 01 00 01 00 00 10 0A 03")) #forcing response: ACK_STORED: The STM32 saved the command
 #link.write(bytes.fromhex("02 03 01 00 01 10 07 AA 7A 03")) #forcing response: NACK: refused, error 01 (CRC error)
@@ -418,6 +448,7 @@ link.write(packet)
 #link.write(build_packet(TYPE_DONE, 1, bytes.fromhex("00 02 00 01 00 78 00 00")))
 #link.write(build_packet(TYPE_DONE, 1, bytes.fromhex("00 05 00 00 00 01 00 00 00 03 00 00 00 02 00 00 00 05 00 00 00 00")))
 #link.write(build_packet(TYPE_TM, 255, bytes.fromhex("02 00 00 00 00 00 01" + " 00" * 20)))
+link.write(packet.replace(b"\x10\x07", b"\x10\x27")) #single flipped bit
 
 print("Sent:", hex_text(packet))
 
@@ -427,6 +458,7 @@ received = read_packet(link)
 link.close()
 
 if received is None:
+    log("ERROR", MSG_ID, b"", b"", "no valid packet was received")
     sys.exit("No valid packet was received.")
 
 header, encoded, crc = received
@@ -436,6 +468,7 @@ print("--- 5. Repair and check ---")
 received_payload = check_packet(header, encoded, crc)
 
 if received_payload is None:
+    log("ERROR", MSG_ID, b"", b"", "no valid packet was received")
     sys.exit("No valid packet was received.")
 
 print("Received payload:", hex_text(received_payload))
@@ -444,4 +477,8 @@ print()
 print("--- 6. Meaning ---")
 reply_type = header[0]
 reply_id = header[1]
-print(f"Message ID {reply_id}:", explain_reply(reply_type, received_payload))
+meaning = explain_reply(reply_type, received_payload)
+print(f"Message ID {reply_id}:", meaning)
+
+received_packet = SOF + header + encoded + crc + EOF
+log("RECEIVED", reply_id, received_packet, received_payload, meaning)
