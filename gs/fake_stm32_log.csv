@@ -1,0 +1,4 @@
+time;direction;message ID;packet bytes;decoded payload;meaning
+2026-12-30 23:07:23.443;ERROR;0;02 01 00 00 01 10 26 98 4D 03;;Hamming cannot repair 10 26
+2026-12-30 23:07:49.629;ERROR;0;02 07 00 00 05 04 E9 16 2C 06 60 06 60 06 7E 21 0E 03;;Hamming cannot repair 04 E9
+2026-12-30 23:09:13.720;ERROR;0;02 01 00 00 01 10 26 98 4D 03;;Hamming cannot repair 10 26

@@ -75,8 +75,9 @@ link = serial.serial_for_url(
 
 # Log first: if the log file cannot be written, nothing is sent.
 log("SENT", settings.MSG_ID, packet, payload, meanings.explain_command(packet_type, payload))
-link.write(packet)
+#link.write(packet)
 #link.write(packet[:-2] + bytes([packet[-2] ^ 0x01]) + packet[-1:])
+link.write(packet[:6] + bytes([packet[6] ^ 0x21]) + packet[7:]) #double bitflip
 
 print("Sent:", hex_text(packet))
 
