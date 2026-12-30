@@ -1,5 +1,49 @@
 #include "mbed.h"
+#include "codec.h"  
+
 using namespace std::chrono_literals;
+
+#define TEST_CODEC            // comment this line out to run the scheduler test again
+#ifdef TEST_CODEC
+
+#include "mbed.h"
+#include "codec.h"
+
+using namespace codec;
+
+DigitalOut led_pass(LED1);
+DigitalOut led_fail(LED3);
+
+int fails = 0;
+
+void check(bool ok)
+{
+    if (!ok) fails++;
+}
+
+int main()
+{
+    // Check 1: encoding 0x41 must give 0x1484 (from the ICD)
+    check(hamming_encode(0x41) == 0x1484);
+
+    // Check 2: decoding 0x1484 must give back 0x41
+    uint8_t out = 0;
+    check(hamming_decode(0x1484, out) == HammingStatus::OK);
+    check(out == 0x41);
+
+    // Check 3: CRC of Reference A must be 0xDEA2
+    const uint8_t data[7] = {0x01, 0x01, 0x00, 0x03, 0x03, 0x00, 0x01};
+    check(crc16(data, 7) == 0xDEA2);
+
+    led_pass = (fails == 0);
+    led_fail = (fails != 0);
+
+    while (true) {
+        ThisThread::sleep_for(1s);
+    }
+}
+
+#else
 
 DigitalOut health_led(LED1);
 DigitalOut command_led(LED2);
@@ -94,4 +138,7 @@ int main() {
         ThisThread::sleep_for(1s);
     }
 }
+
+#endif
+
 
