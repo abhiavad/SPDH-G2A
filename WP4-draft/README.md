@@ -8,7 +8,7 @@ The working decisions in `config.h` are not confirmed by Jos, Abhi and Simon yet
 ## Read the files in this order
 
 | File | What it does |
-| --- | --- |
+
 | `config.h` | All agreed numbers: slots, sizes, states, error codes |
 | `memory.h` | The three functions Jos and Abhi write for their board |
 | `storage.h`, `storage.cpp` | Save 136 bytes safely and check them when reading |
