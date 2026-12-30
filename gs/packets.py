@@ -34,7 +34,7 @@ def read_packet(link):
     start = link.read(1)
     while start != icd.SOF:
         if start == b"":
-            return reject(raw, "no start byte arrived in time")
+            return reject("?", raw, "no start byte arrived in time")
         show(f"Skipped {hex_text(start)}, because it is not a start byte")
         raw = raw + start
         start = link.read(1)
@@ -45,11 +45,11 @@ def read_packet(link):
     header = link.read(4)
     raw = raw + header
     if len(header) < 4:
-        return reject(raw, "the packet stopped inside the header")
+        return reject("?", raw, "the packet stopped inside the header")
     length = int.from_bytes(header[2:4], "big")
     show(f"Header:            {hex_text(header)}, so the length is {length}")
     if length > icd.MAX_LENGTH:
-        return reject(raw, f"the length is {length}, but the maximum is {icd.MAX_LENGTH}")
+        return reject(header[1], raw, f"the length is {length}, but the maximum is {icd.MAX_LENGTH}")
 
     # The length tells us how many bytes are still to come.
     remaining = 2 * length + 3
@@ -57,7 +57,7 @@ def read_packet(link):
     raw = raw + rest
     show(f"Still to read:     2 x {length} + 3 = {remaining} bytes, got {len(rest)}")
     if len(rest) < remaining:
-        return reject(raw, f"the packet stopped {remaining - len(rest)} bytes too early")
+        return reject(header[1], raw, f"the packet stopped {remaining - len(rest)} bytes too early")
 
     # Cut the rest into payload, CRC (2 bytes) and end byte (1 byte).
     encoded = rest[:-3]
@@ -67,7 +67,7 @@ def read_packet(link):
     show(f"CRC:               {hex_text(crc)}")
     show(f"End byte:          {hex_text(end)}")
     if end != icd.EOF:
-        return reject(raw, f"the last byte is {hex_text(end)}, not the end byte 03")
+        return reject(header[1], raw, f"the last byte is {hex_text(end)}, not the end byte 03")
 
     return header, encoded, crc
 
@@ -81,13 +81,13 @@ def check_packet(header, encoded, crc):
     for i in range(0, len(encoded), 2):
         byte = error_protection.hamming_decode(encoded[i:i + 2])
         if byte is None:
-            return reject(raw, f"Hamming cannot repair {hex_text(encoded[i:i + 2])}")
+            return reject(header[1], raw, f"Hamming cannot repair {hex_text(encoded[i:i + 2])}")
         payload = payload + bytes([byte])
 
     # Calculate the CRC ourselves and compare it with the one we received.
     our_crc = error_protection.crc16(header + payload).to_bytes(2, "big")
     show(f"CRC received: {hex_text(crc)}, CRC calculated: {hex_text(our_crc)}")
     if our_crc != crc:
-        return reject(raw, f"CRC received {hex_text(crc)}, but calculated {hex_text(our_crc)}")
+        return reject(header[1], raw, f"CRC received {hex_text(crc)}, but calculated {hex_text(our_crc)}")
 
     return payload

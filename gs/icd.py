@@ -4,6 +4,7 @@
 SOF = b"\x02"
 EOF = b"\x03"
 MAX_LENGTH = 100  # most original payload bytes allowed in one packet
+LAST_MSG_ID = 0xFE  # last ID for a command. FF is only for health reports and STATUS_REQ
 
 # Packet types (section 3.2)
 TYPE_TC = 0x01          # telecommand
@@ -13,7 +14,12 @@ TYPE_DONE = 0x04        # final result
 TYPE_TM = 0x05          # health report (housekeeping)
 TYPE_TEST_DATA = 0x07   # test text
 
+# How long to wait for a reply, in seconds (section 3.1)
+ACK_TIMEOUT = 2
+DONE_TIMEOUT = 5
+
 # Command codes, used inside a telecommand (section 3.4)
+CMD_TEST_DATA = 0x00  # only used in the DONE of a TEST_DATA message
 CMD_PING = 0x01
 CMD_GET_STATUS = 0x02
 CMD_SET_OUTPUT = 0x03

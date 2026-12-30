@@ -34,8 +34,8 @@ def log(direction, msg_id, packet, payload, meaning):
     show(f"Saved in {LOG_FILE}: {direction} at {time}")
 
 
-def reject(raw, reason):
+def reject(msg_id, raw, reason):
     """Print and log why a packet is rejected. Always returns None."""
     print("Rejected:", reason)
-    log("ERROR", settings.MSG_ID, raw, b"", reason)
+    log("ERROR", msg_id, raw, b"", reason)
     return None

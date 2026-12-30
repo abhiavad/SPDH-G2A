@@ -1,6 +1,6 @@
 """Ground station: the file you run.
 
-Choose a message, build the packet, send it, read the reply, check it and explain it.
+Choose a message, build the packet, send it, and wait for the final result.
 """
 import sys
 
@@ -9,8 +9,10 @@ import serial
 import error_protection
 import icd
 import meanings
+import message_id
 import packets
 import settings
+import transaction
 from logbook import hex_text, log, show
 
 
@@ -58,7 +60,8 @@ show(f"Original payload: {hex_text(payload)}")
 
 print()
 print("--- 2. Build ---")
-packet = packets.build_packet(packet_type, settings.MSG_ID, payload)
+msg_id = message_id.take_next_id()
+packet = packets.build_packet(packet_type, msg_id, payload)
 show(f"Complete packet:  {hex_text(packet)}")
 show(f"Packet length:    8 + 2 x {len(payload)} = {len(packet)} bytes")
 
@@ -74,38 +77,22 @@ link = serial.serial_for_url(
 )
 
 # Log first: if the log file cannot be written, nothing is sent.
-log("SENT", settings.MSG_ID, packet, payload, meanings.explain_command(packet_type, payload))
-#link.write(packet)
+log("SENT", msg_id, packet, payload, meanings.explain_command(packet_type, payload))
+link.write(packet)
 #link.write(packet[:-2] + bytes([packet[-2] ^ 0x01]) + packet[-1:])
-link.write(packet[:6] + bytes([packet[6] ^ 0x21]) + packet[7:]) #double bitflip
+#link.write(packet[:6] + bytes([packet[6] ^ 0x21]) + packet[7:]) #double bitflip
 
 print("Sent:", hex_text(packet))
 
 print()
-print("--- 4. Read ---")
-received = packets.read_packet(link)
+print("--- 4. Wait for the replies ---")
+if packet_type == icd.TYPE_TEST_DATA:
+    command = icd.CMD_TEST_DATA
+else:
+    command = payload[0]
+result = transaction.wait_for_result(link, msg_id, command)
 link.close()
 
-if received is None:
-    sys.exit("No valid packet was received.")
-
-header, encoded, crc = received
-
 print()
-print("--- 5. Repair and check ---")
-received_payload = packets.check_packet(header, encoded, crc)
-
-if received_payload is None:
-    sys.exit("No valid packet was received.")
-
-print("Received payload:", hex_text(received_payload))
-
-print()
-print("--- 6. Meaning ---")
-reply_type = header[0]
-reply_id = header[1]
-meaning = meanings.explain_reply(reply_type, received_payload)
-print(f"Message ID {reply_id}:", meaning)
-
-received_packet = icd.SOF + header + encoded + crc + icd.EOF
-log("RECEIVED", reply_id, received_packet, received_payload, meaning)
+print("--- 5. Result ---")
+print(result)
