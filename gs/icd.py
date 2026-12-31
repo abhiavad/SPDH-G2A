@@ -28,6 +28,26 @@ CMD_GET_FAULT_COUNTERS = 0x05
 
 OUTPUT_ID = 0x00  # the only output in the demo
 
+# How many payload bytes each command has in total (section 3.4)
+COMMAND_LENGTHS = {
+    CMD_PING: 1,
+    CMD_GET_STATUS: 1,
+    CMD_SET_OUTPUT: 3,
+    CMD_GET_OUTPUT: 2,
+    CMD_GET_FAULT_COUNTERS: 1,
+}
+
+# Error codes, used inside a NACK (section 3.5). ERROR_NAMES below has all of them.
+ERR_CRC = 0x01
+ERR_HAMMING = 0x02
+ERR_LENGTH = 0x04
+ERR_COMMAND = 0x06
+ERR_BUSY = 0x07
+ERR_CHARACTER = 0x0A
+ERR_ID_CONFLICT = 0x13
+ERR_PARAMETER = 0x15
+ERR_OLD_ID = 0x16
+
 # Dictionaries: look up a number, get its meaning (ICD section 3.4 and 3.5)
 COMMAND_NAMES = {
     0x00: "TEST_DATA",
