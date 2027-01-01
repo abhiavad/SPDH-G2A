@@ -3,45 +3,40 @@
 Every value and rule in the code has its source next to it, in square brackets. This file explains the notation and lists the sources.
 
 - **Form:** `[ICD 3.1 "ACK for one segment | 250 ms"]` means: section 3.1 of the ICD contains exactly this text. A `|` separates the columns of a table.
-- **Check:** `python3 -I tests/check_citations.py <folder with the project documents>` looks up every quote in its source.
-- The check proves that a quote exists. It does not prove that the code uses it correctly: the tests and a reader have to do that.
+- **Check:** every quote was looked up in its source with a script, on 1 January 2027. That proves that a quote exists, not that the code uses it correctly. The tests and a reader have to do that.
 
 ## Notation
 
 | Mark | Source | Version or place |
 | --- | --- | --- |
-| `ICD` + section | Software ICD v1.0 - UART & CAN | Notion export, 30 December 2026 |
-| `WP3` | WP3 - Arduino firmware (Abhi) | The same export |
-| `WP4` | WP4 - Memory management & FDIR (Lucho) | The same export |
-| `INT` | Integration and verification | The same export |
-| `ARCH` | Requirements & system architecture | The same export |
+| `ICD` + section | Software ICD v1.0 - UART & CAN | Project page, version of 30 December 2026 |
+| `WP3` | WP3 - Arduino firmware (Abhi) | Project page, same date |
+| `WP4` | WP4 - Memory management & FDIR (Lucho) | Project page, same date |
+| `INT` | Integration and verification | Project page, same date |
+| `ARCH` | Requirements & system architecture | Project page, same date |
 | `WP4-CODE` + file | Lucho's code, copied unchanged to `src/wp4/` | Commit in `src/wp4/SOURCE.txt` |
 | `WP2-CODE` + file | Jos's `codec.h` and `codec.cpp`, copied unchanged to `src/wp2/` | Commit in `src/wp2/SOURCE.txt` |
 | `WP4-README` | README in Lucho's folder `WP4-draft` | Commit b31d749 |
-| `STM32` | Jos's `main.cpp` | `supplied/stm32-main.cpp` in the project folder |
+| `STM32` | Jos's `main.cpp` | `stm32-mbed/src/main.cpp` on `main` |
 | `LIB` + file | Adafruit MCP2515 0.2.1, CAN 0.2.3, BusIO 1.17.4 | `libraries/` |
 | `CORE` + file | Arduino AVR core 1.8.6 | Installed with the Arduino IDE |
 | `AVRLIBC` + file | avr-libc, part of the Arduino compiler | Installed with the Arduino IDE |
 | `DS` + page | MCP2515 data sheet DS20001801K | See "Outside sources" |
 | `AVR` + page | ATmega328P data sheet (Atmel) | See "Outside sources" |
 | `DX` | DomoticX: CAN bus information and examples | See "Outside sources" |
-| `D-xx` | A decision by Abhi | Table below |
+| `D-xx` | A design decision | Table below |
 | `P-xx` | Not settled by any document | Table in `README.md` |
 | `OWN` | Own choice inside the program. It does not change what the other boards see | - |
 
-## Decisions by Abhi
+## Design decisions
 
-| No. | Date and time (Delft) | Decision |
+| No. | Date | Decision |
 | --- | --- | --- |
-| D-01 | 30 December 2026, 16:53 | Use the Arduino Uno R3 from now on, not the Nano |
-| D-02 | 30 December 2026, 14:20 | Data sheets and official documentation may be used |
-| D-03 | 30 December 2026, 12:54 | What is quick to change later may wait, if comments and documentation say so |
-| D-04 | 30 December 2026, 17:06 | One WP3 code base that grows into the final version. Teammates' updates can be pulled without breaking it |
-| D-05 | 30 December 2026, 17:41 | Write as little new code as possible. Use a teammate's tested code unchanged when it works, under version control |
+| D-01 | 30 December 2026 | The target board is an Arduino Uno R3, not the Nano that the ICD names |
 
 ## Outside sources
 
-These are not in the project folder. The quotes were read in the source on 30 December 2026.
+The quotes were read in the source on 30 December 2026.
 
 | Mark | Text in the source |
 | --- | --- |

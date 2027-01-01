@@ -11,6 +11,8 @@
  *       Nothing else in this program uses the EEPROM.
  * Source: [WP4 "Jos and Abhi only add three small functions: read, write and erase."] and
  *         [WP4-CODE memory.h "Each one returns true if it worked and false if it failed."]
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <EEPROM.h>

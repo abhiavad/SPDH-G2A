@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // TEST STAND-IN for the Arduino SPI class. Bytes go to the simulated MCP2515.
 #pragma once
 #include <Arduino.h>

@@ -1,5 +1,5 @@
 /*
- * WP3 program for the Arduino Uno R3 [D-01], version 0.7. Start with README.md.
+ * WP3 program for the Arduino Uno R3 [D-01], version 0.9. Start with README.md.
  *
  * This sketch only creates the modules and connects them:
  *   chip, can          CAN module           src/can_adafruit
@@ -12,6 +12,8 @@
  * command is refused with NACK 0D [WP4 "Is my memory damaged? | Refuse: 0x0D"].
  *
  * Comments in square brackets name the source of a value or rule. SOURCES.md explains them.
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #include "src/wp3_config.h"
 #if WP3_USB_TEST

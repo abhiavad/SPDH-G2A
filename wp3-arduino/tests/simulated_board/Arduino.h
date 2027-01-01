@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // TEST STAND-IN for the Arduino functions that the supplied libraries and sketches use.
 // Only for tests on a computer. It is not the Arduino core.
 #pragma once

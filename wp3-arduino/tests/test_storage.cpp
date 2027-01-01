@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // Tests the Uno program together with Lucho's real WP4 code, on his fake memory and on
 // the Uno EEPROM functions with a simulated EEPROM. A restart makes new objects on the
 // same memory.
@@ -8,7 +9,6 @@
 #include "wp4/fake_memory.h"
 #include "../src/uno_eeprom.h"
 #include "../src/uno_node.h"
-#include "own_codec.h"
 #include "../src/wp4_store.h"
 
 SimulatedEeprom EEPROM;
@@ -54,7 +54,7 @@ struct Uno {
     }
     void frames(uint8_t type, uint8_t id, const Bytes& p) {
         const uint8_t n = (uint8_t)p.size();
-        can.rx.push_back(makeStart(0x100, type == 7 ? 1 : 3, id, n, crcOfMessage(type, id, p.data(), n)));
+        can.rx.push_back(makeStart(0x100, type == 7 ? 1 : 3, id, n, messageCrc(type, id, p.data(), n)));
         for (uint8_t s = 0; s < frameCount(n); s++) can.rx.push_back(makeData(0x101, id, s, p.data(), n));
     }
     void command(uint8_t type, uint8_t id, const Bytes& p) { sent.clear(); frames(type, id, p); run(60); }
@@ -213,7 +213,7 @@ static void testLayout() {
     for (int slot = 0; slot < 2; slot++) {
         uint8_t* box = &EEPROM.cell[slot * RECORD_SIZE];
         box[1] = LAYOUT_VERSION + 1;
-        const uint16_t crc = crcOf(box + 1, RECORD_SIZE - 3);
+        const uint16_t crc = crc16(box + 1, RECORD_SIZE - 3);
         box[RECORD_SIZE - 2] = (uint8_t)(crc >> 8); box[RECORD_SIZE - 1] = (uint8_t)crc;
     }
     Uno n(memory);

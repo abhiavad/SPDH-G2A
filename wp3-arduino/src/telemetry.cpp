@@ -1,4 +1,6 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 #include "telemetry.h"
+#include "wp4/storage.h"
 
 Telemetry::Telemetry(CanPort& can, CommandStore& store, Diagnostics& diagnostics,
                      const TcReceiver& receiver)
@@ -80,15 +82,16 @@ CanFrame Telemetry::status() {
 }
 
 // [ICD 3.4 "Housekeeping record (27 bytes)"]: the positions are the first column of that table.
+// putNumber() is Lucho's: [WP4-CODE storage.h "Split a number into 4 bytes (high byte first)"]
 void Telemetry::housekeeping(uint8_t* r) {
     r[0] = icd::NODE_NANO;
     r[1] = health();
     r[2] = diagnostics_.lastError;
-    put32(&r[3], store_.resetCount());
-    put32(&r[7], diagnostics_.resends);
-    put32(&r[11], diagnostics_.faultyMessages);
-    put32(&r[15], diagnostics_.correctedCodewords);
-    put32(&r[19], store_.storageErrors());
+    putNumber(&r[3], store_.resetCount());
+    putNumber(&r[7], diagnostics_.resends);
+    putNumber(&r[11], diagnostics_.faultyMessages);
+    putNumber(&r[15], diagnostics_.correctedCodewords);
+    putNumber(&r[19], store_.storageErrors());
     put16(&r[23], store_.pendingRecords());
     r[25] = can_.transmitErrors();
     r[26] = can_.receiveErrors();

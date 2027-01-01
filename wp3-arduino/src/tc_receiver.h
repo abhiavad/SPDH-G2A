@@ -12,6 +12,8 @@
  * Output: replies to send, and the finished message after onFrame() returned true
  * Source: [WP3 "Implement CAN TC_START/TC_DATA reception, sequence checks, segment ACK/NACK and
  *         reassembly."]
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>

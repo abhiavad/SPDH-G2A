@@ -6,6 +6,8 @@
  *     [WP4-README "The other four counters start at 0 again."]
  * Not here
  *   - reset count and storage errors: WP4 keeps those
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>

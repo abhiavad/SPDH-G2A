@@ -9,6 +9,8 @@
  *
  * Tested with the real library source and a simulated MCP2515. It has not run on a board.
  * Source: [WP3 "Configure MCP2515 via SPI and verify CAN module clock/baud settings"]
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <Adafruit_MCP2515.h>

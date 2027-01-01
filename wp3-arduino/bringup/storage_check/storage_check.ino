@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // Storage check on the Arduino Uno R3 [D-01] (WP3 task 4). Needs only the Uno and its USB cable.
 // Sources: [WP4 "Measure how long one save takes (expected: up to 0.5 s)"],
 // [WP4 "Written on purpose by a person, never automatically"] and, for the order of the steps,

@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // TEST STAND-IN for avr/wdt.h: remembers the setting and counts the calls.
 #pragma once
 #define WDTO_4S 8

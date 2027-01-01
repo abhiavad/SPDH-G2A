@@ -13,6 +13,8 @@
  * Output: text on the Serial Monitor
  *
  * [OWN] The whole file is a test aid. It is left out of the real program.
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include "wp3_config.h"

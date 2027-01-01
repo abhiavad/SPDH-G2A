@@ -1,5 +1,7 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 #include "command_executor.h"
 #include "wp2/codec.h"
+#include "wp4/storage.h"
 
 // [P-05]
 void CommandExecutor::begin() {
@@ -75,13 +77,14 @@ uint8_t CommandExecutor::getOutput(const uint8_t* p, uint8_t* r) {
 }
 
 // [ICD 3.4 "Five counters of 4 bytes (20): resets, resends, faulty messages, FEC-corrected,
-// storage errors"]
+// storage errors"]. Written with Lucho's function [WP4-CODE storage.h "Split a number into 4
+// bytes (high byte first), and put it together again."].
 uint8_t CommandExecutor::getFaultCounters(uint8_t* r) {
-    put32(&r[2], store_.resetCount());
-    put32(&r[6], diagnostics_.resends);
-    put32(&r[10], diagnostics_.faultyMessages);
-    put32(&r[14], diagnostics_.correctedCodewords);
-    put32(&r[18], store_.storageErrors());
+    putNumber(&r[2], store_.resetCount());
+    putNumber(&r[6], diagnostics_.resends);
+    putNumber(&r[10], diagnostics_.faultyMessages);
+    putNumber(&r[14], diagnostics_.correctedCodewords);
+    putNumber(&r[18], store_.storageErrors());
     return icd::MAX_RESULT;
 }
 

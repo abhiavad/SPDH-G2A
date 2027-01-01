@@ -10,6 +10,8 @@
  * Each entry has a P-number and says what it is, why, who decides and what to change.
  * README.md lists all P-numbers. Rules that need more than one line of code stand next to
  * that code, with their P-number.
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>
@@ -32,7 +34,7 @@ namespace cfg {
 const long CAN_BITRATE_BPS = 125000L;
 
 // [P-02] PLACEHOLDER. Crystal frequency of the MCP2515 module.
-// Why: no supplied file gives it, and a shop page is not proof.
+// Why: no project document gives it, and a shop page is not proof.
 // 0 means "not filled in": CAN then refuses to start. Without this the library would use
 // its own value: [LIB Adafruit_MCP2515.h "#define MCP2515_DEFAULT_CLOCK_FREQUENCY 16e6"]
 // Who decides: Abhi, by reading the marking on the module.
@@ -85,14 +87,16 @@ const uint8_t TX_QUEUE_SIZE    = 8;
 const uint8_t MIN_FREE_PLACES  = 3;
 static_assert(TX_QUEUE_SIZE >= MIN_FREE_PLACES, "the queue is smaller than the places it must keep free");
 
-// [P-28] PROVISIONAL. The board restarts when one loop takes longer than 4 seconds.
+// [P-28] CONFIRMED by a measurement. The board restarts when one loop takes longer than 4 seconds.
 // Why: one loop does at most one storage step. The longest step is saving a result, which
 // WP4 tries three times [WP4-CODE config.h "const uint8_t SAVE_RESULT_ATTEMPTS = 3;"].
 // One try writes 136 bytes and the marker once more: 137 writes of 3.3 ms
 // [AVR p.25 "EEPROM write (from CPU) | 26,368 | 3.3ms"] = 0.45 s, so three tries take 1.4 s.
+// Measured by Abhi on the real Uno, 1 January 2027: 473 ms for the slowest save, so 1.42 s for
+// three, and 395 ms for the longest loop of the USB test.
 // 4 s leaves a margin of more than two times. [AVRLIBC avr/wdt.h "#define WDTO_4S     8"]
-// Who decides: Abhi, after measuring: the USB test build prints the longest loop.
-// To change: this line. WDTO_8S is the longest time that the processor has.
+// Who decides: Abhi. To change: this line. Measure again when Lucho's save function changes.
+// WDTO_8S is the longest time that the processor has.
 const uint8_t WATCHDOG_TIME = WDTO_4S;
 
 // ==========================================================
@@ -100,7 +104,7 @@ const uint8_t WATCHDOG_TIME = WDTO_4S;
 // ==========================================================
 
 // [P-05] PLACEHOLDER. Output 0 after a reset, until a command sets it.
-// Why: no supplied file says OFF or "last commanded state". OFF is an own choice.
+// Why: no project document says OFF or "last commanded state". OFF is an own choice.
 // Who decides: Lucho, Jos and Abhi. To change: this line for a fixed state. Restoring the
 // last state also needs WP4 data.
 const uint8_t OUTPUT_AFTER_RESET = icd::OUTPUT_OFF;

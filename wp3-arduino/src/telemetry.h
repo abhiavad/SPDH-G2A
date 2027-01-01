@@ -10,6 +10,8 @@
  *   - the health rule itself: wp3_config.h [P-06]
  *
  * Source: [WP3 "Send periodic heartbeat and diagnostics"]
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>

@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 #include "tc_receiver.h"
 #include <string.h>
 #include "command_check.h"

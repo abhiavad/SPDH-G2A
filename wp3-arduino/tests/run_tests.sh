@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds and runs the computer tests. Needs g++. On Windows: run it in Git Bash.
+# Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+# Builds and runs the computer tests. Needs g++ and Python. On Windows: run it in Git Bash.
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p build
 # The Uno check must use the same code as the program.
@@ -22,16 +23,24 @@ if ! { g++ $FLAGS -o build/try build/try.cpp && ./build/try; } > /dev/null 2>&1;
 fi
 LOGIC=$(ls src/*.cpp src/wp2/*.cpp src/wp4/*.cpp | grep -v 'can_adafruit\|usb_partner')
 
+# Simon's code says what the answers must be.
+PYTHON=
+for p in python3 python py; do
+    if "$p" -c "" > /dev/null 2>&1; then PYTHON=$p; break; fi
+done
+[ -n "$PYTHON" ] || { echo "error: Python not found"; exit 1; }
+"$PYTHON" -I tests/check_with_simon.py --reference build/simon_reference.h || exit 1
+
 # Jos's code first: everything else uses it.
-g++ $FLAGS -Wall -Wextra -o build/test_codec tests/test_codec.cpp tests/own_codec.cpp \
-    src/wp2/codec.cpp && ./build/test_codec || exit 1
+g++ $FLAGS -Wall -Wextra -Ibuild -o build/test_codec tests/test_codec.cpp src/wp2/codec.cpp \
+    && ./build/test_codec || exit 1
 
 g++ $FLAGS -Wall -Wextra -Wshadow -DWP3_FAULT_INJECTION=1 \
-    -Itests/simulated_board -o build/test_wp3 tests/test_wp3.cpp tests/own_codec.cpp $LOGIC && ./build/test_wp3 || exit 1
+    -Ibuild -Itests/simulated_board -o build/test_wp3 tests/test_wp3.cpp $LOGIC && ./build/test_wp3 || exit 1
 
 # The program with Lucho's WP4 code, then his own tests, both unchanged.
 g++ $FLAGS -Wall -Wextra -Wshadow -Isrc/wp4 -Itests/simulated_board \
-    -o build/test_storage tests/test_storage.cpp tests/own_codec.cpp $LOGIC && ./build/test_storage || exit 1
+    -o build/test_storage tests/test_storage.cpp $LOGIC && ./build/test_storage || exit 1
 g++ -std=c++11 -Wall -Isrc/wp4 -o build/test_wp4 tests/wp4/test.cpp src/wp4/*.cpp \
     && ./build/test_wp4 > build/test_wp4.txt; ok=$?
 echo "Lucho's WP4 tests: $(tail -1 build/test_wp4.txt)"; [ $ok = 0 ] || exit 1

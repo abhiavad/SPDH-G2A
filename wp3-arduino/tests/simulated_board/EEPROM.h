@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // TEST STAND-IN for the Arduino EEPROM library: 1024 bytes, FF when new.
 #pragma once
 #include <stdint.h>

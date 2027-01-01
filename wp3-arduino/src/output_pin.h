@@ -5,6 +5,8 @@
  *   - switch the pin and remember its state
  * Source: [ICD 3.4 "output ID 00 is the only output, and its state is 00 (OFF) or 01 (ON)"] and
  *         [WP3 "Use an absolute output command (SET on/off), not a toggle"]
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <Arduino.h>

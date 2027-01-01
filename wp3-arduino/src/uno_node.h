@@ -13,6 +13,8 @@
  *     [WP3 "implement bounded main-loop work and test recovery after reset"]
  *
  * [OWN] The program runs in one loop without interrupts.
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>

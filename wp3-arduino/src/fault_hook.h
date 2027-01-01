@@ -6,6 +6,8 @@
  *     only the CRC of the CAN hardware [INT "or before the receiver decodes it"]
  *   - lose a frame or a reply [INT "Suppress selected ACKs/frames independently."]
  *   - stay out of the final program: only compiled in when WP3_FAULT_INJECTION is 1 [P-10]
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>

@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 #include "simulated_mcp2515.h"
 #include <Arduino.h>
 #include <SPI.h>

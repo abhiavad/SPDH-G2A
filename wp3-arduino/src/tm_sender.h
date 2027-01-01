@@ -11,6 +11,8 @@
  * Input:  start() with the content, onAck() and onNack() with received frames
  * Output: poll() gives the next frame to send
  * Source: [WP3 "return TC_RESULT and the encoded DONE stream"]
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>

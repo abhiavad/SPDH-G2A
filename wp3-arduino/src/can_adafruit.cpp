@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 #include "wp3_config.h"
 #if !WP3_USB_TEST  // the USB test build needs no CAN library [P-29]
 #include "can_adafruit.h"

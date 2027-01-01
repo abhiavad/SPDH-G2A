@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // Runs the REAL Adafruit library source against the simulated MCP2515.
 #include <stdio.h>
 #include "simulated_mcp2515.h"

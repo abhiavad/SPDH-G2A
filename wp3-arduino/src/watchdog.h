@@ -10,6 +10,8 @@
  * Source: [WP4 "Measure how long one save takes (expected: up to 0.5 s), and set the watchdog longer than that"] and
  *         [AVRLIBC avr/wdt.h "Reset the watchdog timer. When the watchdog timer is enabled, a call
  *         to this instruction is required before the timer expires"]
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <avr/io.h>

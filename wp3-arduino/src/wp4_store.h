@@ -9,6 +9,8 @@
  *   - any decision to accept, refuse, repeat or stop: Lucho's Fdir makes all of them
  *   - preparing the memory: a person does that once with bringup/storage_check
  *     [WP4 "Written on purpose by a person, never automatically"]
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include "interfaces.h"

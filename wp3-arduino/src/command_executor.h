@@ -9,6 +9,8 @@
  *
  * Source: [WP3 "Implement PING, GET_STATUS, SET_OUTPUT, GET_OUTPUT, GET_FAULT_COUNTERS and
  *         100-character TEST_DATA."]
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>

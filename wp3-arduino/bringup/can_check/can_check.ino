@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // CAN bring-up check for the Uno (WP3 task 1). Not part of the Uno program.
 // Step 1: loopback inside the MCP2515. Checks the SPI wiring and the CS pin. No bus needed.
 // Step 2: prints every frame from the bus. Checks speed, crystal value and transceiver.

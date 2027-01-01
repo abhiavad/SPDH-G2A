@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // Computer tests for WP3. Expected bytes are copied from ICD v1.0, sections 3.3 to 3.6.
 // Run with: tests/run_tests.sh
 #include <stdio.h>
@@ -7,11 +8,13 @@
 #include <vector>
 #include "../src/command_check.h"
 #include "../src/uno_node.h"
-#include "own_codec.h"
+#include "../src/wp2/codec.h"
+#include "simon_reference.h"  // made by check_with_simon.py
 
 static int checks = 0, failures = 0;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
 
+using codec::HammingStatus;
 typedef std::vector<uint8_t> Bytes;
 static CanFrame F(uint16_t id, Bytes b) {
     CanFrame f = {id, (uint8_t)b.size(), {0, 0, 0, 0, 0, 0, 0, 0}};
@@ -108,7 +111,7 @@ struct Bench {
     }
     // Sends a complete message the way the STM32 does.
     void message(uint8_t type, uint8_t id, const Bytes& p) {
-        uint16_t crc = crcOfMessage(type, id, p.data(), (uint8_t)p.size());
+        uint16_t crc = messageCrc(type, id, p.data(), (uint8_t)p.size());
         give(makeStart(0x100, type == 7 ? 1 : 3, id, (uint8_t)p.size(), crc));
         for (uint8_t s = 0; s < frameCount((uint8_t)p.size()); s++) give(makeData(0x101, id, s, p.data(), (uint8_t)p.size()));
     }
@@ -120,23 +123,23 @@ static const CanFrame START_A = F(0x100, {1, 1, 3, 0, 3, 1, 0xDE, 0xA2});
 static const CanFrame DATA_A = F(0x101, {1, 0, 0, 0x1E, 0, 0, 0x10, 0x07});
 
 static void testProtection() {
-    CHECK(crcOf((const uint8_t*)"123456789", 9) == 0x29B1);
-    CHECK(hammingEncode(0x00) == 0x0000); CHECK(hammingEncode(0x01) == 0x1007);
-    CHECK(hammingEncode(0x03) == 0x001E); CHECK(hammingEncode(0x41) == 0x1484);
-    CHECK(hammingEncode(0xFF) == 0x0F77);
+    CHECK(codec::crc16((const uint8_t*)"123456789", 9) == 0x29B1);
+    CHECK(codec::hamming_encode(0x00) == 0x0000); CHECK(codec::hamming_encode(0x01) == 0x1007);
+    CHECK(codec::hamming_encode(0x03) == 0x001E); CHECK(codec::hamming_encode(0x41) == 0x1484);
+    CHECK(codec::hamming_encode(0xFF) == 0x0F77);
     uint8_t b;
-    CHECK(hammingDecode(0x1494, &b) == HAMMING_CORRECTED && b == 0x41);
-    CHECK(hammingDecode(0x1485, &b) == HAMMING_CORRECTED && b == 0x41);
-    CHECK(hammingDecode(0x1487, &b) == HAMMING_REJECTED);
+    CHECK(codec::hamming_decode(0x1494, b) == HammingStatus::CORRECTED && b == 0x41);
+    CHECK(codec::hamming_decode(0x1485, b) == HammingStatus::CORRECTED && b == 0x41);
+    CHECK(codec::hamming_decode(0x1487, b) == HammingStatus::UNCORRECTABLE);
     int bad = 0;  // every byte, every single and every double bit error, unused bits
     for (int v = 0; v < 256; v++) {
-        const uint16_t w = hammingEncode((uint8_t)v);
-        if (hammingDecode(w, &b) != HAMMING_OK || b != v) bad++;
+        const uint16_t w = codec::hamming_encode((uint8_t)v);
+        if (codec::hamming_decode(w, b) != HammingStatus::OK || b != v) bad++;
         for (int i = 0; i < 13; i++) {
-            if (hammingDecode(w ^ (1 << i), &b) != HAMMING_CORRECTED || b != v) bad++;
-            for (int j = i + 1; j < 13; j++) if (hammingDecode(w ^ (1 << i) ^ (1 << j), &b) != HAMMING_REJECTED) bad++;
+            if (codec::hamming_decode(w ^ (1 << i), b) != HammingStatus::CORRECTED || b != v) bad++;
+            for (int j = i + 1; j < 13; j++) if (codec::hamming_decode(w ^ (1 << i) ^ (1 << j), b) != HammingStatus::UNCORRECTABLE) bad++;
         }
-        for (int i = 13; i < 16; i++) if (hammingDecode(w ^ (1 << i), &b) != HAMMING_REJECTED) bad++;
+        for (int i = 13; i < 16; i++) if (codec::hamming_decode(w ^ (1 << i), b) != HammingStatus::UNCORRECTABLE) bad++;
     }
     CHECK(bad == 0);
 }
@@ -148,6 +151,29 @@ static void testCommandCheck() {
     CHECK(c(1, {1, 0}) == 0x04); CHECK(c(1, {3, 0}) == 0x04);
     CHECK(c(1, {3, 1, 1}) == 0x15); CHECK(c(1, {3, 0, 2}) == 0x15); CHECK(c(1, {4, 1}) == 0x15);
     CHECK(c(7, {'A', 'z', '9'}) == 0); CHECK(c(7, {'A', ' '}) == 0x0A);
+}
+
+// Every answer and every result must be what Simon's simulated boards give:
+// check_command() and carry_out() in his fake_STM32.py. The commands come in the same order.
+static void testAgainstSimon() {
+    FakeCan can; FakeStore store; FakeOutput out;
+    Diagnostics diagnostics; TcReceiver receiver(diagnostics);
+    Telemetry telemetry(can, store, diagnostics, receiver);
+    CommandExecutor executor(out, store, diagnostics, telemetry);
+    telemetry.begin(0); executor.begin();
+    int otherAnswer = 0, otherResult = 0, executed = 0;
+    for (const SimonCommand& s : SIMON_COMMANDS) {
+        if (checkCommand(s.type, s.payload, s.length) != s.error) otherAnswer++;
+        if (s.error != 0) continue;
+        StoredCommand command{};
+        command.type = s.type; command.length = s.length;
+        memcpy(command.payload, s.payload, s.length);
+        uint8_t result[icd::MAX_RESULT];
+        const uint8_t n = executor.execute(command, result);
+        if (n != s.resultLength || memcmp(result, s.result, n) != 0) otherResult++;
+        executed++;
+    }
+    CHECK(otherAnswer == 0); CHECK(otherResult == 0); CHECK(executed > 60);
 }
 
 static void testReferenceA() {
@@ -174,7 +200,7 @@ static void testReferenceB() {
     CHECK((b.store.result == Bytes{0, 0, 0, 4, 0xF8, 0x8A}));
     b.sent();
     Bytes text; for (int i = 0; i < 100; i++) text.push_back((uint8_t)('0' + i % 10));
-    CHECK(crcOfMessage(7, 3, text.data(), 100) == 0x5B61);
+    CHECK(messageCrc(7, 3, text.data(), 100) == 0x5B61);
     CHECK(same(makeStart(0x100, 1, 3, 100, 0x5B61), 0x100, {1, 3, 1, 0, 0x64, 0x22, 0x5B, 0x61}));
     CHECK(same(makeData(0x101, 3, 0, text.data(), 100), 0x101, {3, 0, 3, 3, 0x13, 4, 0x13, 0x1A}));
     CHECK(same(makeData(0x101, 3, 33, text.data(), 100), 0x101, {3, 0x21, 0x13, 0x4F}));
@@ -225,7 +251,7 @@ static void testReceptionErrors() {
 
     // Sequence rules inside a longer message, then the 2 s timeout.
     Bytes p; for (int i = 0; i < 9; i++) p.push_back((uint8_t)('a' + i));
-    b.give(makeStart(0x100, 1, 6, 9, crcOfMessage(7, 6, p.data(), 9)));
+    b.give(makeStart(0x100, 1, 6, 9, messageCrc(7, 6, p.data(), 9)));
     b.give(makeData(0x101, 6, 0, p.data(), 9)); b.sent();
     b.give(makeData(0x101, 6, 2, p.data(), 9)); CHECK(has(b.sent(), 0x111, {6, 1, 3}));  // segment missing
     b.give(makeData(0x101, 6, 0, p.data(), 9)); CHECK(has(b.sent(), 0x110, {6, 0, 1}));  // identical
@@ -367,7 +393,7 @@ static void testBlockedBus() {
 }
 
 int main() {
-    testProtection(); testCommandCheck(); testReferenceA(); testReferenceB(); testReferenceC();
+    testProtection(); testCommandCheck(); testAgainstSimon(); testReferenceA(); testReferenceB(); testReferenceC();
     testReceptionErrors(); testStoreAnswers(); testRecoveryAfterReset(); testCommands();
     testHeartbeat(); testSenderRetries(); testFaultInjection(); testBlockedBus();
     printf("Program tests: %d checks, %d failed\n", checks, failures);

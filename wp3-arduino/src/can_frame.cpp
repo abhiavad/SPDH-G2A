@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 #include "can_frame.h"
 #include "wp2/codec.h"
 
@@ -10,12 +11,6 @@
 void put16(uint8_t* out, uint16_t value) {
     out[0] = (uint8_t)(value >> 8);
     out[1] = (uint8_t)value;
-}
-
-// [ICD 3.4 "Longer result values are unsigned, high byte first."]
-void put32(uint8_t* out, uint32_t value) {
-    put16(out, (uint16_t)(value >> 16));
-    put16(out + 2, (uint16_t)value);
 }
 
 // ==========================================================

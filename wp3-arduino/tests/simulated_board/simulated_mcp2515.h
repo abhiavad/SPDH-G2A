@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // Simulated MCP2515, connected to the simulated SPI bus. It models ONLY what the
 // supplied Adafruit library reads and writes, as seen in its source. It was not made
 // from the chip's data sheet, so passing these tests does not prove the real chip works.

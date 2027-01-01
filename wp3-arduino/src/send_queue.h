@@ -8,6 +8,8 @@
  *   - retries: the timeouts of the ICD recover a dropped frame
  *
  * [OWN] The queue is a fixed array: [WP3 "Keep RAM use bounded: prefer fixed-size buffers"].
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>

@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 #include "wp3_config.h"
 #if WP3_USB_TEST
 #include "usb_partner.h"
@@ -100,7 +101,7 @@ UsbPartner::UsbPartner()
       lastId_(icd::MSG_ID_NONE), tmNext_(0), inboxCount_(0) {}
 
 static void help() {
-    Serial.println(F("USB test build 0.7. No CAN is used. Type one letter and press Enter:"));
+    Serial.println(F("USB test build 0.9. No CAN is used. Type one letter and press Enter:"));
     Serial.println(F("  a  run all tests, about 10 s"));
     Serial.println(F("  w  hang after 'saved'. The watchdog must restart the Uno"));
     Serial.println(F("  x  hang after 'started'. The same"));

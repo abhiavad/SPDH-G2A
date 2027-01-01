@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // First check on the Arduino Uno R3 [D-01] (WP3 task 3). Needs only the Uno and its USB cable.
 // It runs Jos's Hamming and CRC-16 code, which the Uno program uses, on the real processor and
 // compares the results with the reference values in ICD v1.0, sections 3.5 and 3.6.

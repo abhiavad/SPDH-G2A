@@ -8,6 +8,8 @@
  *     command_executor.cpp call it
  * Not here
  *   - deciding when a frame is sent: tm_sender, tc_receiver, telemetry and uno_node do that
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>
@@ -50,5 +52,5 @@ uint8_t bytesInSegment(uint8_t length, uint8_t seq);
 // BYTE ORDER
 // ==========================================================
 
+// 2 bytes. For 4 bytes the program uses Lucho's putNumber() in wp4/storage.h.
 void put16(uint8_t* out, uint16_t value);
-void put32(uint8_t* out, uint32_t value);

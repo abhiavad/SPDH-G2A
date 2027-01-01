@@ -1,3 +1,4 @@
+// Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 // Runs the USB test build of the main sketch on a computer: the same tests as on the Uno,
 // with a simulated EEPROM. Then a restart at both places where the sketch can hang.
 #include <stdio.h>

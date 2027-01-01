@@ -12,6 +12,8 @@
  *
  * [OWN] The split into interfaces is a choice of this program. The return values that
  * matter outside it have their source below.
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>

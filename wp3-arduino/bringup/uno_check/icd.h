@@ -13,6 +13,8 @@
  *
  * ICD v1.0 calls this board "Nano", because the team planned one. It is now an Uno R3 [D-01].
  * Names that come from the ICD keep that word.
+ *
+ * Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
  */
 #pragma once
 #include <stdint.h>
