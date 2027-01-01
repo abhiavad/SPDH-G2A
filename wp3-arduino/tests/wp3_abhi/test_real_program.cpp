@@ -86,6 +86,16 @@ static void testProgram() {
         CHECK(uno.pin[4] == (start == 1 ? 1 : 0));  // P-05: OFF after a reset
     }
 
+    // A damaged frame through the whole sketch: repaired, and told on the Serial Monitor without waiting.
+    CHECK(uno.serial.empty());
+    sim.onBus.push_back(CanFrame{0x100, 8, {1, 2, 1, 0, 4, 2, 0x63, 0x89}});
+    run(5);
+    sim.onBus.push_back(CanFrame{0x101, 8, {2, 0, 0x14, 0x85, 0x13, 0x04, 0x06, 0x18}});
+    run(60);
+    CHECK(wasSent(0x110, {2, 0, 0}) && uno.serialWaits == 0);
+    CHECK(uno.serial.find("Problem in frame: 101 02 00 14 85 13 04 06 18\n"
+                          "  Byte 3, bit 0 wrong: 85 must be 84. Data byte: 41\n") == 0);
+
     powerOn();
     sim.present = false;
     CHECK(stops(setup) && uno.serial.find("CAN start failed") != std::string::npos);

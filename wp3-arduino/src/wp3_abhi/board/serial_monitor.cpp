@@ -100,21 +100,23 @@ static void printCodeword(const CanFrame& frame, uint8_t number) {
     Serial.println();
 }
 
-// The names of [ICD 3.5 "Error codes"]
-static const __FlashStringHelper* reason(uint8_t error) {
+// The names of [ICD 3.5 "Error codes"]. [OWN] Printed here and not returned: for a switch that only returns
+// texts the compiler makes a table of 42 bytes in RAM.
+static void printReason(uint8_t error) {
+    Serial.print(F("  Reason: "));
     switch (error) {
-        case icd::ERR_CRC:             return F("wrong CRC of the message, place not known");
-        case icd::ERR_HAMMING:         return F("more than one wrong bit in a codeword");
-        case icd::ERR_SEQUENCE:        return F("not the segment that was expected");
-        case icd::ERR_LENGTH:          return F("wrong length");
-        case icd::ERR_VERSION:         return F("wrong version");
-        case icd::ERR_FLAGS:           return F("wrong flags");
-        case icd::ERR_COMMAND:         return F("arrived well, but unknown command");
-        case icd::ERR_CHARACTER:       return F("arrived well, but character not allowed");
-        case icd::ERR_PARAMETER:       return F("arrived well, but parameter not allowed");
-        case icd::ERR_BUSY:            return F("another message is still coming in");
-        case icd::ERR_MESSAGE_TIMEOUT: return F("nothing new for 2 s");
-        default:                       return F("see the code in the NACK");
+        case icd::ERR_CRC:             Serial.println(F("wrong CRC of the message, place not known")); return;
+        case icd::ERR_HAMMING:         Serial.println(F("more than one wrong bit in a codeword")); return;
+        case icd::ERR_SEQUENCE:        Serial.println(F("not the segment that was expected")); return;
+        case icd::ERR_LENGTH:          Serial.println(F("wrong length")); return;
+        case icd::ERR_VERSION:         Serial.println(F("wrong version")); return;
+        case icd::ERR_FLAGS:           Serial.println(F("wrong flags")); return;
+        case icd::ERR_COMMAND:         Serial.println(F("arrived well, but unknown command")); return;
+        case icd::ERR_CHARACTER:       Serial.println(F("arrived well, but character not allowed")); return;
+        case icd::ERR_PARAMETER:       Serial.println(F("arrived well, but parameter not allowed")); return;
+        case icd::ERR_BUSY:            Serial.println(F("another message is still coming in")); return;
+        case icd::ERR_MESSAGE_TIMEOUT: Serial.println(F("nothing new for 2 s")); return;
+        default:                       Serial.println(F("see the code in the NACK"));
     }
 }
 
@@ -155,9 +157,7 @@ void SerialMonitor::printReport(const ProblemReport& report) {
             printCodeword(report.received, (uint8_t)(line_ - CODEWORD_1));
             break;
         case REASON:
-            if (report.outcome != ProblemReport::REFUSED) break;
-            Serial.print(F("  Reason: "));
-            Serial.println(reason(report.nack[2]));
+            if (report.outcome == ProblemReport::REFUSED) printReason(report.nack[2]);
             break;
         default:
             if (report.outcome == ProblemReport::REFUSED) printAnswer(report.nack);

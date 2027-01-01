@@ -22,6 +22,7 @@
 #include "src/wp3_abhi/usb_tests/can_check.h"
 #endif
 #include "src/wp3_abhi/board/output_pin.h"
+#include "src/wp3_abhi/board/serial_monitor.h"
 #include "src/wp3_abhi/board/uno_eeprom.h"
 #include "src/wp3_abhi/board/watchdog.h"
 #include "src/wp3_abhi/program/uno_node.h"
@@ -40,7 +41,8 @@ CanAdafruit can(chip);
 OutputPin output(cfg::PIN_OUTPUT_0);
 UnoEeprom eeprom;
 Wp4Store storage(eeprom);
-UnoNode node(can, storage, output);
+SerialMonitor monitor;
+UnoNode node(can, storage, output, monitor);
 
 // ==========================================================
 // START-UP
@@ -100,6 +102,7 @@ void loop() {
 
   const unsigned long start = millis();
   node.poll(start);
+  monitor.printLine(node.diagnostics());
 
 #if WP3_USB_TEST
   can.loopTook(millis() - start);

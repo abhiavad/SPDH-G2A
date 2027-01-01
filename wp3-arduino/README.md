@@ -41,7 +41,7 @@ Start with the four diagrams in `design/explain/`. Then read the program in this
 | `program/icd.h` | The fixed values of the ICD | - |
 | `program/wp3_config.h` | The settings that can still change | - |
 | `program/can_frame` | Builds and decodes frames, cuts messages into segments | 2, 3 |
-| `program/interfaces.h` | What the program needs from CAN, the output pin and storage | - |
+| `program/interfaces.h` | What the program needs from CAN, the output pin, storage and the Serial Monitor | - |
 | `program/diagnostics.h` | Counters and last error | 7 |
 | `program/command_check` | Is this command allowed? | 3 |
 | `program/tc_receiver` | Rebuilds a message from frames and answers each frame | 2, 3 |
@@ -226,11 +226,11 @@ Needs `g++` and Python. Run `sh tests/run_tests.sh`, on Windows in Git Bash. Wit
 | `check_with_simon.py` | 42 checks, 0 problems | The ICD values, and the answer to each command, against Simon's code |
 | `test_codec` | 67792 checks, 0 different | Jos's code against Simon's, for every codeword with one and two wrong bits |
 | Lucho's own tests | 85837 checks, 0 wrong | His storage code |
-| One module at a time (`modules/`) | `can_frame` 13, `diagnostics` 11, `command_check` 24, `tc_receiver` 23, `tm_sender` 28, `send_queue` 9, `telemetry` 16, `command_executor` 7, `fault_hook` 24, `wp4_store` 18, `serial_monitor` 11 checks, 0 failed | Each module with only the modules below it. A module that needs a higher one does not build |
-| `test_logic` | 97 checks, 0 failed | The program without hardware: the reference frames A, B and C of the ICD, errors, timeouts, retries, a blocked bus |
+| One module at a time (`modules/`) | `can_frame` 14, `diagnostics` 11, `command_check` 24, `tc_receiver` 23, `tm_sender` 28, `send_queue` 9, `telemetry` 16, `command_executor` 7, `fault_hook` 24, `wp4_store` 18, `serial_monitor` 11 checks, 0 failed | Each module with only the modules below it. A module that needs a higher one does not build |
+| `test_logic` | 103 checks, 0 failed | The program without hardware: the reference frames A, B and C of the ICD, errors, timeouts, retries, a blocked bus |
 | `test_storage` | 66 checks, 0 failed | The program with Lucho's code: a restart in every state, a power cut after every written byte, damaged memory |
 | `test_usb_tests` | 20 checks, 0 failed | The USB tests themselves, with an EEPROM as slow as the real one |
-| `test_real_program` | 36 and 6 checks, 0 failed | The whole sketch and the CAN check, with the real library and a simulated MCP2515 |
+| `test_real_program` | 39 and 6 checks, 0 failed | The whole sketch and the CAN check, with the real library and a simulated MCP2515 |
 
 The simulated MCP2515 was written from the library source, so it cannot prove that the real chip works.
 

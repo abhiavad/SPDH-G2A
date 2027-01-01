@@ -65,6 +65,19 @@ bool readData(const CanFrame& frame, uint8_t* bytes, uint16_t& corrected) {
            codec::HammingStatus::UNCORRECTABLE;
 }
 
+// The table under [ICD 3.3 "STM32 → Nano"]. The sizes of TC_START and TC_DATA depend on their content:
+// tc_receiver checks those, and can answer.
+bool rightSize(const CanFrame& frame) {
+    switch (frame.id) {
+        case icd::ID_STATUS_REQ:       return frame.dlc == icd::STATUS_REQ_SIZE;
+        case icd::ID_RESULT_REQ:       return frame.dlc == icd::RESULT_REQ_SIZE;
+        case icd::ID_TM_ACK:
+        case icd::ID_TM_NACK:          return frame.dlc == icd::REPLY_SIZE;
+        case icd::ID_HEARTBEAT_NUCLEO: return frame.dlc == icd::HEARTBEAT_SIZE;
+        default:                       return true;
+    }
+}
+
 // [ICD 3.5 "TYPE (1), MSG_ID (1), LENGTH (2, high byte first), original decoded payload"]. In
 // pieces: [WP2-CODE codec.h "Continue a CRC."]
 uint16_t messageCrc(uint8_t type, uint8_t msgId, const uint8_t* payload, uint8_t length) {

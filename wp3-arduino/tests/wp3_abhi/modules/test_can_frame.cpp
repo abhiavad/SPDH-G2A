@@ -28,7 +28,21 @@ static void testRead() {
     CHECK(!readData(frameOf(0x101, {2, 0, 0x14, 0x84, 0x13, 0x04, 0x06, 0x1B}), b, corrected));  // two in the last
 }
 
+// [ICD 3.3 "Data bytes (DLC)"]
+static void testSizes() {
+    int wrong = 0;
+    for (uint8_t dlc = 0; dlc <= 8; dlc++) {
+        CanFrame f = {0x102, dlc, {0}};  wrong += rightSize(f) != (dlc == 0);
+        f.id = 0x103;                    wrong += rightSize(f) != (dlc == 1);
+        f.id = 0x120;                    wrong += rightSize(f) != (dlc == 3);
+        f.id = 0x121;                    wrong += rightSize(f) != (dlc == 3);
+        f.id = 0x300;                    wrong += rightSize(f) != (dlc == 4);
+        f.id = 0x100;                    wrong += !rightSize(f);  // tc_receiver answers
+    }
+    CHECK(wrong == 0);
+}
+
 int main() {
-    testSegments(); testBuild(); testRead();
+    testSegments(); testBuild(); testRead(); testSizes();
     return report("Module can_frame");
 }

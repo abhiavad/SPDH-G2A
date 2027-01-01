@@ -87,6 +87,7 @@ end note
     endif
     :start = millis();
     :node.poll(start);
+    :monitor.printLine(node.diagnostics());
     if (WP3_USB_TEST is on) then (yes)
       :can.loopTook(millis() - start);
     endif

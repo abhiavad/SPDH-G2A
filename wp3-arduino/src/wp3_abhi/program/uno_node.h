@@ -29,10 +29,12 @@
 
 class UnoNode {
 public:
-    UnoNode(CanPort& can, CommandStore& store, OutputPort& output);
+    UnoNode(CanPort& can, CommandStore& store, OutputPort& output, ProblemLog& log);
 
     void begin(uint32_t nowMs);  // call once after start-up; also starts reset recovery
     void poll(uint32_t nowMs);   // nowMs: milliseconds since start-up
+
+    const Diagnostics& diagnostics() const { return diagnostics_; }  // for the totals on the Serial Monitor
 
 #if WP3_FAULT_INJECTION
     FaultHook& faults() { return faults_; }
@@ -52,6 +54,7 @@ private:
     void handle(const CanFrame& received);
     void handleCommandFrame(const CanFrame& frame);
     void answerResultRequest(uint8_t msgId);
+    void reportProblem(const CanFrame& frame, const Replies& replies, bool repaired);
 
     // Storage steps
     void offerCommand();
@@ -66,6 +69,7 @@ private:
     // Connections
     CanPort&        can_;
     CommandStore&   store_;
+    ProblemLog&     log_;
 
     // Modules, in the order in which they need each other
     Diagnostics     diagnostics_;

@@ -64,6 +64,10 @@ start
     while (i = 0; i < replies.count; i++) is (yes)
       :send(replies.frame[i]);
     endwhile (no)
+    :nothing = {0, 0, {0, 0, 0, 0, 0, 0, 0, 0}};
+    if (replies.count > 0) then (yes)
+      :reportProblem(nothing, replies, false);
+    endif
   endif
   :telemetry_.checkPeer();
 stop

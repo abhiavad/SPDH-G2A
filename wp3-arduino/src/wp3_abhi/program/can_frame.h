@@ -35,6 +35,9 @@ CanFrame makeData(uint16_t id, uint8_t msgId, uint8_t seq, const uint8_t* payloa
 // `corrected`. False = a codeword cannot be repaired.
 bool readData(const CanFrame& frame, uint8_t* bytes, uint16_t& corrected);
 
+// Has a short frame for this board the size of the ICD? True for all other frames.
+bool rightSize(const CanFrame& frame);
+
 // CRC of a complete message.
 uint16_t messageCrc(uint8_t type, uint8_t msgId, const uint8_t* payload, uint8_t length);
 

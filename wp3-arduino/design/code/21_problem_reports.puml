@@ -94,12 +94,9 @@ end note
   case (CODEWORD_1, CODEWORD_2, CODEWORD_3)
     :printCodeword(report.received, (uint8_t)(line_ - CODEWORD_1));
   case (REASON)
-    if (report.outcome != ProblemReport::REFUSED) then (yes)
-      :break;
-      detach
+    if (report.outcome == ProblemReport::REFUSED) then (yes)
+      :printReason(report.nack[2]);
     endif
-    :Serial.print(F(" Reason: "));
-    :Serial.println(reason(report.nack[2]));
   case (default)
     if (report.outcome == ProblemReport::REFUSED) then (yes)
       :printAnswer(report.nack);

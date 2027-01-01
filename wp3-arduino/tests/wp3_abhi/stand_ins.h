@@ -23,6 +23,11 @@ struct FakeOutput : OutputPort {
     uint8_t get() override { return state; }
 };
 
+struct FakeLog : ProblemLog {
+    std::vector<ProblemReport> reports;
+    void add(const ProblemReport& r) override { reports.push_back(r); }
+};
+
 // Stand-in for WP4. It holds one record and answers what the test scripts. It is not
 // a copy of Lucho's rules and must not be used on the board.
 struct FakeStore : CommandStore {

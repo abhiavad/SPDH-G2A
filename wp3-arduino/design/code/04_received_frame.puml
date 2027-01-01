@@ -11,7 +11,7 @@ partition "UnoNode::handle()" {
 start
 note right
 Short frames with a wrong
-length are ignored (P-20)
+size are ignored (P-20)
 end note
   :frame = received;
   if (WP3_FAULT_INJECTION is on) then (yes)
@@ -20,31 +20,51 @@ end note
       detach
     endif
   endif
+  if (!rightSize(frame)) then (yes)
+    :report = {frame, ProblemReport::IGNORED, {0, 0, 0}};
+    :log_.add(report);
+    :return;
+    detach
+  endif
   switch (frame.id)
   case (ID_TC_START, ID_TC_DATA)
     :handleCommandFrame(frame);
   case (ID_STATUS_REQ)
-    if (frame.dlc != STATUS_REQ_SIZE) then (yes)
-      :break;
-      detach
-    endif
     :send(telemetry_.status());
     :housekeepingDue_ = true;
   case (                ID_RESULT_REQ)
-    if (frame.dlc == RESULT_REQ_SIZE) then (yes)
-      :answerResultRequest(frame.data[0]);
-    endif
+    :answerResultRequest(frame.data[0]);
   case (ID_TM_ACK)
     :sender_.onAck(frame);
   case (ID_TM_NACK)
     :sender_.onNack(frame);
   case (ID_HEARTBEAT_NUCLEO)
-    if (frame.dlc == HEARTBEAT_SIZE) then (yes)
-      :telemetry_.onPeerHeartbeat();
-    endif
+    :telemetry_.onPeerHeartbeat();
   case (default)
   endswitch
 stop
+}
+
+' can_frame.cpp
+partition "rightSize()" {
+start
+  switch (frame.id)
+  case (ID_STATUS_REQ)
+    :return frame.dlc == STATUS_REQ_SIZE;
+    detach
+  case (ID_RESULT_REQ)
+    :return frame.dlc == RESULT_REQ_SIZE;
+    detach
+  case (ID_TM_ACK, ID_TM_NACK)
+    :return frame.dlc == REPLY_SIZE;
+    detach
+  case (ID_HEARTBEAT_NUCLEO)
+    :return frame.dlc == HEARTBEAT_SIZE;
+    detach
+  case (default)
+    :return true;
+    detach
+  endswitch
 }
 
 ' uno_node.cpp
@@ -55,6 +75,7 @@ Complete: the message can be saved.
 Next: 09_command_to_result
 end note
   :replies.count = 0;
+  :repairedBefore = diagnostics_.counters.fecCorrected;
   :complete = receiver_.onFrame(frame, nowMs_, replies);
   while (i = 0; i < replies.count; i++) is (yes)
     :send(replies.frame[i]);
@@ -62,6 +83,7 @@ end note
   if (complete) then (yes)
     :work_ = WORK_OFFER;
   endif
+  :reportProblem(frame, replies, diagnostics_.counters.fecCorrected != repairedBefore);
 stop
 }
 
@@ -80,6 +102,33 @@ end note
   endif
   :return false;
   detach
+}
+
+' uno_node.cpp
+partition "UnoNode::reportProblem()" {
+start
+note right
+For a person at the Serial Monitor.
+Nothing else depends on it.
+Next: 21_problem_reports
+end note
+  :report = {frame, ProblemReport::IGNORED, {0, 0, 0}};
+  if (replies.count > 0) then (yes)
+    :last = replies.frame[replies.count - 1];
+    if (last.id == ID_NACK) then (yes)
+      :report.outcome = ProblemReport::REFUSED;
+      :memcpy(report.nack, last.data, REPLY_SIZE);
+    else (no)
+      if (repaired) then (yes)
+        :report.outcome = ProblemReport::REPAIRED;
+      else (no)
+        :return;
+        detach
+      endif
+    endif
+  endif
+  :log_.add(report);
+stop
 }
 
 ' uno_node.cpp

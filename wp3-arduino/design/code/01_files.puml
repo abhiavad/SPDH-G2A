@@ -27,6 +27,7 @@ package "WP3, Abhi: program/" {
     messageCrc()
     put16()
     readData()
+    rightSize()
   }
   class command_check {
     checkCommand()
@@ -111,6 +112,7 @@ package "WP3, Abhi: program/" {
   }
   class uno_node {
     begin()
+    diagnostics()
     faults() only for fault tests
     poll()
   }
@@ -190,6 +192,7 @@ serial_monitor --> serial_text
 serial_text --> can_frame
 sketch --> can_adafruit
 sketch --> output_pin
+sketch --> serial_monitor
 sketch --> uno_eeprom
 sketch --> uno_node
 sketch --> watchdog

@@ -6,10 +6,10 @@
 
 // The program with a fake CAN bus. Time passes in steps of 1 ms. The STM32 confirms telemetry.
 struct Bench {
-    FakeCan can; FakeOutput out; UnoNode node; uint32_t t = 0;
+    FakeCan can; FakeOutput out; FakeLog problems; UnoNode node; uint32_t t = 0;
     bool answerTm = true;
     std::vector<CanFrame> log;  // everything the program sent
-    explicit Bench(CommandStore& store) : node(can, store, out) {}
+    explicit Bench(CommandStore& store) : node(can, store, out, problems) {}
 
     void run(uint32_t ms) {
         for (uint32_t i = 0; i < ms; i++) {

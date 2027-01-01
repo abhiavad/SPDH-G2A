@@ -12,7 +12,7 @@ static void run(int ms) { const unsigned long end = uno.ms + ms; while (uno.ms <
 static void restart() {
     uno = SimulatedUno();
     uno.ms = 1000;
-    new (&can) UsbTests(); new (&storage) Wp4Store(eeprom); new (&node) UnoNode(can, storage, output);
+    new (&can) UsbTests(); new (&storage) Wp4Store(eeprom); new (&monitor) SerialMonitor(); new (&node) UnoNode(can, storage, output, monitor);
     setup();
     run(1100);
 }

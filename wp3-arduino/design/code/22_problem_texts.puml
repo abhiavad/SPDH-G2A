@@ -69,49 +69,61 @@ stop
 }
 
 ' board/serial_monitor.cpp
-partition "reason()" {
+partition "printReason()" {
 start
 note right
 The names of the error codes in the ICD
 end note
+  :Serial.print(F(" Reason: "));
   switch (error)
   case (ERR_CRC)
-    :return F("wrong CRC of the message, place not known");
+    :Serial.println(F("wrong CRC of the message, place not known"));
+    :return;
     detach
   case (ERR_HAMMING)
-    :return F("more than one wrong bit in a codeword");
+    :Serial.println(F("more than one wrong bit in a codeword"));
+    :return;
     detach
   case (ERR_SEQUENCE)
-    :return F("not the segment that was expected");
+    :Serial.println(F("not the segment that was expected"));
+    :return;
     detach
   case (ERR_LENGTH)
-    :return F("wrong length");
+    :Serial.println(F("wrong length"));
+    :return;
     detach
   case (ERR_VERSION)
-    :return F("wrong version");
+    :Serial.println(F("wrong version"));
+    :return;
     detach
   case (ERR_FLAGS)
-    :return F("wrong flags");
+    :Serial.println(F("wrong flags"));
+    :return;
     detach
   case (ERR_COMMAND)
-    :return F("arrived well, but unknown command");
+    :Serial.println(F("arrived well, but unknown command"));
+    :return;
     detach
   case (ERR_CHARACTER)
-    :return F("arrived well, but character not allowed");
+    :Serial.println(F("arrived well, but character not allowed"));
+    :return;
     detach
   case (ERR_PARAMETER)
-    :return F("arrived well, but parameter not allowed");
+    :Serial.println(F("arrived well, but parameter not allowed"));
+    :return;
     detach
   case (ERR_BUSY)
-    :return F("another message is still coming in");
+    :Serial.println(F("another message is still coming in"));
+    :return;
     detach
   case (ERR_MESSAGE_TIMEOUT)
-    :return F("nothing new for 2 s");
+    :Serial.println(F("nothing new for 2 s"));
+    :return;
     detach
   case (default)
-    :return F("see the code in the NACK");
-    detach
+    :Serial.println(F("see the code in the NACK"));
   endswitch
+stop
 }
 
 ' board/serial_monitor.cpp

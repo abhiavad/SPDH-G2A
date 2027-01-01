@@ -225,6 +225,25 @@ static void testDamagedFrames() {
     CHECK(has(b.sent(), 0x111, {1, 0xFE, 1})); CHECK(b.store.offers == offers);
 }
 
+// What the person at the Serial Monitor is told.
+static void testProblemReports() {
+    LogicBench b; b.boot(); b.run(2);
+    auto& p = b.problems.reports;
+    b.give(START_A); b.give(DATA_A, 40);
+    CHECK(p.empty());                                          // good frames: nothing
+    const CanFrame start = frameOf(0x100, {1, 2, 1, 0, 4, 2, 0x63, 0x89});
+    b.give(start); b.give(frameOf(0x101, {2, 0, 0x14, 0x85, 0x13, 0x04, 0x06, 0x18}));
+    CHECK(p.size() == 1 && p[0].outcome == ProblemReport::REPAIRED && p[0].received.data[3] == 0x85);
+    b.give(frameOf(0x101, {2, 1, 0x05, 0x53}));
+    CHECK(p.size() == 2 && p[1].outcome == ProblemReport::REFUSED && p[1].nack[0] == 2 && p[1].nack[1] == 1 && p[1].nack[2] == 2);
+    b.give(frameOf(0x101, {3, 1, 0x05, 0x50}));
+    CHECK(p.size() == 3 && p[2].outcome == ProblemReport::IGNORED);  // another message ID
+    b.run(2100);
+    CHECK(p.size() == 4 && p[3].received.id == 0 && p[3].nack[1] == 0xFE && p[3].nack[2] == 9);
+    b.sent(); b.give(frameOf(0x102, {1})); b.give(frameOf(0x103, {1, 1})); b.give(frameOf(0x300, {0}));
+    CHECK(p.size() == 7 && p[6].outcome == ProblemReport::IGNORED && count(b.sent(), 0x210) == 0);  // wrong sizes
+}
+
 // Frames that do not arrive: only the fault hook can make that here.
 static void testLostFrames() {
     LogicBench b; b.boot(); b.run(2);
@@ -256,6 +275,6 @@ static void testBlockedBus() {
 int main() {
     testReferenceA(); testReferenceB(); testReferenceC();
     testReceptionErrors(); testStoreAnswers(); testRecoveryAfterReset(); testCommands();
-    testHeartbeat(); testSenderRetries(); testDamagedFrames(); testLostFrames(); testBlockedBus();
+    testHeartbeat(); testSenderRetries(); testDamagedFrames(); testLostFrames(); testProblemReports(); testBlockedBus();
     return report("Program tests");
 }

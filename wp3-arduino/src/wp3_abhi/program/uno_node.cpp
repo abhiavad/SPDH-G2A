@@ -1,9 +1,10 @@
 // Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 #include "uno_node.h"
+#include <string.h>
 
 // [OWN] The order follows the class: a module comes after the modules that it uses.
-UnoNode::UnoNode(CanPort& can, CommandStore& store, OutputPort& output)
-    : can_(can), store_(store), diagnostics_(store.counters()), receiver_(diagnostics_), sender_(diagnostics_),
+UnoNode::UnoNode(CanPort& can, CommandStore& store, OutputPort& output, ProblemLog& log)
+    : can_(can), store_(store), log_(log), diagnostics_(store.counters()), receiver_(diagnostics_), sender_(diagnostics_),
       queue_(can), telemetry_(can, store, diagnostics_, receiver_),
       executor_(output, store, diagnostics_, telemetry_), work_(WORK_NONE), nowMs_(0),
       lastHeartbeatMs_(0), lastHousekeepingMs_(0), housekeepingDue_(false) {}
@@ -66,6 +67,8 @@ void UnoNode::checkTimeouts() {
         replies.count = 0;
         receiver_.checkTimeout(nowMs_, replies);
         for (uint8_t i = 0; i < replies.count; i++) send(replies.frame[i]);
+        const CanFrame nothing = {0, 0, {0, 0, 0, 0, 0, 0, 0, 0}};
+        if (replies.count > 0) reportProblem(nothing, replies, false);
     }
     telemetry_.checkPeer();
 }
@@ -100,6 +103,11 @@ void UnoNode::handle(const CanFrame& received) {
 #if WP3_FAULT_INJECTION
     if (!faults_.onReceive(frame)) return;
 #endif
+    if (!rightSize(frame)) {
+        const ProblemReport report = {frame, ProblemReport::IGNORED, {0, 0, 0}};
+        log_.add(report);
+        return;
+    }
     switch (frame.id) {
         case icd::ID_TC_START:
         case icd::ID_TC_DATA:
@@ -107,12 +115,11 @@ void UnoNode::handle(const CanFrame& received) {
             break;
         case icd::ID_STATUS_REQ:
             // [ICD 3.3 "It asks for the recent status and the encoded housekeeping."]
-            if (frame.dlc != icd::STATUS_REQ_SIZE) break;
             send(telemetry_.status());
             housekeepingDue_ = true;
             break;
         case icd::ID_RESULT_REQ:
-            if (frame.dlc == icd::RESULT_REQ_SIZE) answerResultRequest(frame.data[0]);
+            answerResultRequest(frame.data[0]);
             break;
         case icd::ID_TM_ACK:
             sender_.onAck(frame);
@@ -121,7 +128,7 @@ void UnoNode::handle(const CanFrame& received) {
             sender_.onNack(frame);
             break;
         case icd::ID_HEARTBEAT_NUCLEO:
-            if (frame.dlc == icd::HEARTBEAT_SIZE) telemetry_.onPeerHeartbeat();
+            telemetry_.onPeerHeartbeat();
             break;
         default:  // not a frame for this board
             break;
@@ -132,9 +139,29 @@ void UnoNode::handle(const CanFrame& received) {
 void UnoNode::handleCommandFrame(const CanFrame& frame) {
     Replies replies;
     replies.count = 0;
+    const uint32_t repairedBefore = diagnostics_.counters.fecCorrected;
     const bool complete = receiver_.onFrame(frame, nowMs_, replies);
     for (uint8_t i = 0; i < replies.count; i++) send(replies.frame[i]);
     if (complete) work_ = WORK_OFFER;
+    reportProblem(frame, replies, diagnostics_.counters.fecCorrected != repairedBefore);
+}
+
+// [OWN] Only for a person who watches. Says nothing when the frame was good. No reply at all means that
+// tc_receiver ignored the frame.
+void UnoNode::reportProblem(const CanFrame& frame, const Replies& replies, bool repaired) {
+    ProblemReport report = {frame, ProblemReport::IGNORED, {0, 0, 0}};
+    if (replies.count > 0) {
+        const CanFrame& last = replies.frame[replies.count - 1];
+        if (last.id == icd::ID_NACK) {
+            report.outcome = ProblemReport::REFUSED;
+            memcpy(report.nack, last.data, icd::REPLY_SIZE);
+        } else if (repaired) {
+            report.outcome = ProblemReport::REPAIRED;
+        } else {
+            return;
+        }
+    }
+    log_.add(report);
 }
 
 // [ICD 3.3 "If it is still processing or does not know the ID, it sends NACK with SEQ FE and code 07
