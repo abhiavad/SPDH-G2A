@@ -30,6 +30,7 @@ for p in python3 python py; do
     if "$p" -c "" > /dev/null 2>&1; then PYTHON=$p; break; fi
 done
 [ -n "$PYTHON" ] || { echo "error: Python not found"; exit 1; }
+"$PYTHON" -I tools/check_diagrams.py || exit 1
 "$PYTHON" -I $T/check_with_simon.py --reference build/simon_reference.h || exit 1
 
 # The teammates' code first, unchanged: everything else uses it.

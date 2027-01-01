@@ -14,7 +14,7 @@ The Uno receives telecommands from the STM32 over CAN, repairs or refuses damage
 
 ## Status
 
-- **Tested:** on a computer, on a simulated Uno processor and, up to version 0.9, on a real Uno R3 over USB. Version 1.0 has new folders and has not run on the real Uno yet.
+- **Tested:** on a computer, on a simulated Uno processor and, up to version 0.9, on a real Uno R3 over USB. Since then the folders changed, and that version has not run on the real Uno yet.
 - **Not tested yet:** everything on a real CAN bus. The CAN module is not there yet (P-02).
 - **Not final:** Lucho's WP4 code is a draft, and the open points below need a decision.
 
@@ -28,11 +28,12 @@ The ICD and other team documents call this board "Nano". The firmware is made fo
 | `src/wp3_abhi/board/` | The hardware: CAN chip, output pin, EEPROM, watchdog |
 | `src/wp3_abhi/usb_tests/` | Tests that run on the Uno. Not part of the real program |
 | `src/wp2_jos/`, `src/wp4_lucho/` | Teammates' code, unchanged |
+| `design/` | Diagrams of the program (PlantUML). See "Working with the diagrams" |
 | `tests/` | Tests that run on a computer, again with one folder per person |
 | `libraries/` | The Adafruit code that the computer tests use |
-| `tools/` | The script that takes teammates' updates |
+| `tools/` | Two scripts: take teammates' updates, and compare the diagrams with the code |
 
-Read the program in this order. Each file uses only files above it, except `uno_node` and the main sketch, which connect everything.
+Start with the diagrams in the order of their numbers. Then read the program in this order. Each file uses only files above it, except `uno_node` and the main sketch, which connect everything.
 
 | File | Job | WP3 task |
 | --- | --- | --- |
@@ -90,6 +91,23 @@ WP3 tasks: 1 MCP2515 setup, 2 CAN reception and reassembly, 3 Hamming, CRC and v
 | A value of the ICD | The ICD first, then `icd.h`. If Lucho's `config.h` has it, he changes it | Run the tests. They compare with Simon |
 | Add a command | 1. `icd.h`: its code. 2. `checkCommand()`: may it be saved? 3. `execute()` in `command_executor.cpp`: what it does. 4. `test_logic.cpp` and the series in `usb_tests.cpp` | Run the tests. A command that is missing in step 2 is refused with NACK `06` |
 | Teammates' code | Never here. Ask the owner, or take the update | See below |
+
+### Working with the diagrams
+
+The diagrams in `design/` are the pseudocode of the program. They use the names of the code. **Code and diagram change together, in the same commit.**
+
+- **From diagram to code:** change the diagram first, then the code, until `python tools/check_diagrams.py` reports `0 differences`.
+- **From code to diagram:** change the code and run the same command. It names the first step that differs. `python tools/check_diagrams.py --show UnoNode::poll` prints how the code of that function is drawn now, ready to copy. `--show TcReceiver` does this for the states of a class and `--show modules` for the files.
+
+| Diagram | Compared automatically | A person must compare |
+| --- | --- | --- |
+| `1_files` | Files, public functions, who includes whom | Owner and colour of each group |
+| `2_one_loop`, `3_received_frame`, `4_message_checks`, `6_command_to_result` | Every step, condition, loop and `return` of the drawn functions, word for word and in order | Notes |
+| `5_receiver_states`, `7_sender_states` | The states, and which function changes to which state | Where an arrow starts, and the words after the function name |
+
+The check shows that diagram and code say the same. It does not show that either is right; the tests do that. Functions that are not drawn are not compared. In the steps, `icd::`, `cfg::`, types, and variables without a value or with 0 are left out.
+
+**Making the pictures** needs Java and `plantuml.jar` from https://github.com/plantuml/plantuml/releases. Run `java -jar plantuml.jar design` in this folder; the pictures appear in `design/` and are not committed. This works without an internet connection. The website plantuml.com also draws them, but then the diagram is sent to an outside server.
 
 ### Taking updates from the team
 
@@ -162,6 +180,7 @@ Needs `g++` and Python. Run `sh tests/run_tests.sh`, on Windows in Git Bash. Wit
 
 | Test | Expected | What it checks |
 | --- | --- | --- |
+| `check_diagrams.py` | 7 diagrams, 0 differences | The diagrams in `design/` against the code |
 | `check_with_simon.py` | 42 checks, 0 problems | The ICD values, and the answer to each command, against Simon's code |
 | `test_codec` | 67792 checks, 0 different | Jos's code against Simon's, for every codeword with one and two wrong bits |
 | Lucho's own tests | 85837 checks, 0 wrong | His storage code |
@@ -234,6 +253,7 @@ Not done yet. Wiring for a loose MCP2515 module with TJA1050. Source: DomoticX; 
 
 ## Versions
 
+- **1.1:** diagrams in `design/`, and a script that compares them with the code. No change in the program.
 - **1.0:** one folder per person and per job. The three separate test sketches became part of the main sketch (`WP3_BUILD`), so nothing is copied twice. Values, counters and record types that Lucho's code already has are taken from it. Simon's code is read from `gs/`. CAN starts before the storage. No change in what goes over the bus.
 - **0.9:** documents rewritten for the reader of this repository. No change in the program.
 - **0.8:** not published. Jos's codec is checked against Simon's, and Lucho's `putNumber()` and `crc16()` replace our own functions. The update script also takes Simon's code and works without `g++`. Watchdog time confirmed by measurement. `ORIGIN.md` added. No change in what the board sends.

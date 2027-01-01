@@ -1,0 +1,201 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: modules
+title The files of the real program, and who includes whom
+!pragma layout smetana
+left to right direction
+hide circle
+hide empty members
+skinparam packageStyle rectangle
+
+package "WP3, Abhi" {
+  class "wp3-arduino.ino" as sketch {
+    loop()
+    setup()
+  }
+}
+package "WP3, Abhi: program/" {
+  class can_frame {
+    bytesInSegment()
+    frameCount()
+    lastSegment()
+    makeData()
+    makeReply()
+    makeStart()
+    messageCrc()
+    put16()
+    readData()
+  }
+  class command_check {
+    checkCommand()
+  }
+  class command_executor {
+    begin()
+    execute()
+  }
+  class diagnostics {
+    add()
+    countsAsFaulty()
+    error()
+    toByte()
+  }
+  class fault_hook {
+    arm()
+    armByDigit()
+    onReceive()
+    onSend()
+  }
+  class icd
+  class interfaces {
+    counters()
+    damaged()
+    findResult()
+    get()
+    hasError()
+    lastMsgId()
+    offer()
+    pendingRecords()
+    receive()
+    receiveErrors()
+    saveResult()
+    send()
+    set()
+    takePending()
+    transmitErrors()
+  }
+  class send_queue {
+    add()
+    begin()
+    empty()
+    flush()
+    space()
+  }
+  class tc_receiver {
+    add()
+    checkTimeout()
+    lastSeq()
+    length()
+    msgId()
+    onFrame()
+    payload()
+    receiving()
+    type()
+  }
+  class telemetry {
+    begin()
+    checkPeer()
+    flags()
+    health()
+    heartbeat()
+    housekeeping()
+    onPeerHeartbeat()
+    status()
+    update()
+    uptimeSeconds()
+  }
+  class tm_sender {
+    abort()
+    active()
+    msgId()
+    onAck()
+    onNack()
+    poll()
+    sendingResult()
+    start()
+  }
+  class uno_node {
+    begin()
+    faults()
+    poll()
+  }
+  class wp3_config
+  class wp4_store {
+    begin()
+    counters()
+    damaged()
+    findResult()
+    lastMsgId()
+    offer()
+    pendingRecords()
+    saveResult()
+    takePending()
+  }
+}
+package "WP3, Abhi: board/" {
+  class can_adafruit {
+    begin()
+    hasError()
+    receive()
+    receiveErrors()
+    send()
+    transmitErrors()
+  }
+  class output_pin {
+    begin()
+    get()
+    set()
+  }
+  class uno_eeprom {
+    prepare()
+    read()
+    write()
+  }
+  class watchdog {
+    feedWatchdog()
+    startWatchdog()
+  }
+}
+package "WP2, Jos: unchanged" #LightBlue {
+  class codec
+}
+package "WP4, Lucho: unchanged" #LightGreen {
+  class config
+  class fdir
+  class memory
+  class storage
+}
+
+can_adafruit --> interfaces
+can_frame --> codec
+command_executor --> codec
+command_executor --> diagnostics
+command_executor --> interfaces
+command_executor --> storage
+command_executor --> telemetry
+diagnostics --> fdir
+fault_hook --> can_frame
+icd --> config
+interfaces --> can_frame
+interfaces --> fdir
+output_pin --> interfaces
+send_queue --> interfaces
+sketch --> can_adafruit
+sketch --> output_pin
+sketch --> uno_eeprom
+sketch --> uno_node
+sketch --> watchdog
+sketch --> wp4_store
+tc_receiver --> can_frame
+tc_receiver --> command_check
+tc_receiver --> diagnostics
+telemetry --> diagnostics
+telemetry --> interfaces
+telemetry --> storage
+telemetry --> tc_receiver
+tm_sender --> can_frame
+tm_sender --> diagnostics
+uno_eeprom --> config
+uno_eeprom --> memory
+uno_node --> command_executor
+uno_node --> fault_hook
+uno_node --> interfaces
+uno_node --> send_queue
+uno_node --> tc_receiver
+uno_node --> telemetry
+uno_node --> tm_sender
+wp4_store --> can_frame
+wp4_store --> interfaces
+
+caption Arrows to icd and wp3_config are left out, because most files use them. The USB tests are not drawn.
+@enduml

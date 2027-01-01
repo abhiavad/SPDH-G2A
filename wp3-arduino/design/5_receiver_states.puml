@@ -1,0 +1,19 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: states TcReceiver
+title States of TcReceiver: one message from the STM32
+!pragma layout smetana
+
+state IDLE : No message, or it was dropped
+state RECEIVING : TC_START accepted, segments come in
+state COMPLETE : All checks passed, handed to Lucho's code
+
+[*] --> IDLE
+IDLE --> RECEIVING : onStart()
+COMPLETE --> RECEIVING : onStart()\nthe next message
+RECEIVING --> RECEIVING : onStart()\nthe same START after data: begin again
+RECEIVING --> COMPLETE : finish()\nCRC and command are right
+RECEIVING --> IDLE : finish()\nCRC or command is wrong
+RECEIVING --> IDLE : checkTimeout()\nno new data for too long
+@enduml

@@ -4,7 +4,7 @@
 
 | Folder | Work package and owner | Who changes it | Origin |
 | --- | --- | --- | --- |
-| `src/wp3_abhi/`, `tests/wp3_abhi/`, `tests/run_tests.sh`, `tools/`, `wp3-arduino.ino`, the documents | WP3, Abhi | Abhi | Written with AI (Claude). Each code file says so in the line that starts with "Origin" |
+| `src/wp3_abhi/`, `design/`, `tests/wp3_abhi/`, `tests/run_tests.sh`, `tools/`, `wp3-arduino.ino`, the documents | WP3, Abhi | Abhi | Written with AI (Claude). Each code file says so in the line that starts with "Origin" |
 | `src/wp2_jos/` | WP2, Jos | Jos, in `stm32-mbed/src` | Unchanged copy: Hamming and CRC-16 |
 | `src/wp4_lucho/`, `tests/wp4_lucho/` | WP4, Lucho | Lucho, in `WP4-draft` on his branch | Unchanged copy: safe storage, duplicates, recovery, and his tests |
 | `../gs/` | WP1, Simon | Simon | Not copied. The computer tests read it to know the right answers |

@@ -1,0 +1,168 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title How a message is checked and rebuilt
+
+
+' tc_receiver.cpp
+partition "TcReceiver::onStart()" {
+start
+note right
+TC_START announces a message
+end note
+  if (frame.dlc < DATA_HEADER) then (yes)
+    :return;
+    detach
+  endif
+  :d = frame.data;
+  :msgId = d[START_MSG_ID];
+  if (msgId == MSG_ID_HOUSEKEEPING) then (yes)
+    :return;
+    detach
+  endif
+  if (frame.dlc != START_SIZE) then (yes)
+    :return nack(msgId, SEQ_START, ERR_LENGTH, replies);
+    detach
+  endif
+  if (d[START_VERSION] != VERSION) then (yes)
+    :return nack(msgId, SEQ_START, ERR_VERSION, replies);
+    detach
+  endif
+  if (d[START_FLAGS] != FLAGS_COMMAND && d[START_FLAGS] != FLAGS_DATA) then (yes)
+    :return nack(msgId, SEQ_START, ERR_FLAGS, replies);
+    detach
+  endif
+  :length = d[START_LENGTH_LOW];
+  if (d[START_LENGTH_HIGH] != 0 || length == 0 || length > MAX_PAYLOAD || d[START_TOTAL_FRAMES] != frameCount(length)) then (yes)
+    :return nack(msgId, SEQ_START, ERR_LENGTH, replies);
+    detach
+  endif
+  if (state_ == RECEIVING) then (yes)
+    if (memcmp(start_, d, START_SIZE) != 0) then (yes)
+      :return nack(msgId, SEQ_START, ERR_BUSY, replies);
+      detach
+    endif
+    if (nextSeq_ == 0) then (yes)
+      :replies.add(makeReply(ID_ACK, msgId, SEQ_START, REPLY_DUPLICATE));
+      :return;
+      detach
+    endif
+  endif
+  :memcpy(start_, d, START_SIZE);
+  :type_ = (d[START_FLAGS] == FLAGS_COMMAND) ? TYPE_TC : TYPE_TEST_DATA;
+  :nextSeq_ = 0;
+  :lastNewDataMs_ = nowMs;
+  :state_ = RECEIVING;
+  :replies.add(makeReply(ID_ACK, msgId, SEQ_START, REPLY_NEW));
+stop
+}
+
+' tc_receiver.cpp
+partition "TcReceiver::onData()" {
+start
+note right
+TC_DATA brings up to 3 bytes
+end note
+  if (frame.dlc < DATA_HEADER) then (yes)
+    :return false;
+    detach
+  endif
+  :msgId = frame.data[0];
+  :seq = frame.data[1];
+  if (msgId == MSG_ID_HOUSEKEEPING) then (yes)
+    :return false;
+    detach
+  endif
+  if (state_ == IDLE || (state_ == COMPLETE && msgId != start_[START_MSG_ID])) then (yes)
+    :nack(msgId, SEQ_START, ERR_SEQUENCE, replies);
+    :return false;
+    detach
+  endif
+  if (msgId != start_[START_MSG_ID]) then (yes)
+    :return false;
+    detach
+  endif
+  :expected = (state_ == COMPLETE) ? SEQ_MESSAGE : nextSeq_;
+  if (seq > nextSeq_ || seq >= total()) then (yes)
+    :nack(msgId, expected, ERR_SEQUENCE, replies);
+    :return false;
+    detach
+  endif
+  :count = bytesInSegment(start_[START_LENGTH_LOW], seq);
+  if (frame.dlc != DATA_HEADER + CODEWORD_SIZE * count) then (yes)
+    :nack(msgId, expected, ERR_LENGTH, replies);
+    :return false;
+    detach
+  endif
+  if (!readData(frame, decoded, corrected)) then (yes)
+    :nack(msgId, expected, ERR_HAMMING, replies);
+    :return false;
+    detach
+  endif
+  while (corrected--) is (yes)
+    :Diagnostics::add(diagnostics_.counters.fecCorrected);
+  endwhile (no)
+  :place = &payload_[seq * BYTES_PER_FRAME];
+  if (seq < nextSeq_) then (yes)
+    if (memcmp(place, decoded, count) == 0) then (yes)
+      :replies.add(makeReply(ID_ACK, msgId, seq, REPLY_DUPLICATE));
+    else (no)
+      :nack(msgId, expected, ERR_SEQUENCE, replies);
+    endif
+    :return false;
+    detach
+  endif
+  :memcpy(place, decoded, count);
+  :nextSeq_++;
+  :lastNewDataMs_ = nowMs;
+  :Diagnostics::add(diagnostics_.acceptedSegments);
+  :replies.add(makeReply(ID_ACK, msgId, seq, REPLY_NEW));
+  if (nextSeq_ < total()) then (yes)
+    :return false;
+    detach
+  endif
+  :return finish(replies);
+  detach
+}
+
+' tc_receiver.cpp
+partition "TcReceiver::finish()" {
+start
+note right
+After the last segment
+end note
+  :crcField = &start_[START_CRC];
+  :sentCrc = ((uint16_t)crcField[0] << 8) | crcField[1];
+  :error = ERR_CRC;
+  if (messageCrc(type_, msgId(), payload_, length()) == sentCrc) then (yes)
+    :error = checkCommand(type_, payload_, length());
+  endif
+  if (error != ERR_NONE) then (yes)
+    :state_ = IDLE;
+    :nack(msgId(), SEQ_MESSAGE, error, replies);
+    :return false;
+    detach
+  endif
+  :state_ = COMPLETE;
+  :return true;
+  detach
+}
+
+' tc_receiver.cpp
+partition "TcReceiver::checkTimeout()" {
+start
+  if (state_ != RECEIVING || nowMs - lastNewDataMs_ < RECEIVE_TIMEOUT_MS) then (yes)
+    :return;
+    detach
+  endif
+  :state_ = IDLE;
+  if (NACK_ON_MESSAGE_TIMEOUT) then (yes)
+    :nack(msgId(), SEQ_MESSAGE, ERR_MESSAGE_TIMEOUT, replies);
+  else (no)
+    :diagnostics_.error(ERR_MESSAGE_TIMEOUT);
+  endif
+stop
+}
+
+@enduml

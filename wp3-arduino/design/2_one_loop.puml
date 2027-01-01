@@ -1,0 +1,101 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title One loop of the program
+
+
+' uno_node.cpp
+partition "UnoNode::poll()" {
+start
+note right
+The sketch calls this again and again
+end note
+  :nowMs_ = nowMs;
+  :telemetry_.update(nowMs);
+  :queue_.flush(nowMs);
+  :receiveFrames();
+  :checkTimeouts();
+  :sendReports();
+  if (queue_.space() > 0) then (yes)
+    if (sender_.poll(nowMs, frame)) then (yes)
+      :send(frame);
+    endif
+  endif
+  :queue_.flush(nowMs);
+  if (work_ != WORK_NONE && queue_.empty()) then (yes)
+    :doWork();
+  endif
+stop
+}
+
+' uno_node.cpp
+partition "UnoNode::receiveFrames()" {
+start
+note right
+Next: 3_received_frame
+end note
+  while (i < MAX_RX_PER_LOOP) is (yes)
+    if (work_ != WORK_NONE || queue_.space() < MIN_FREE_PLACES) then (yes)
+      break
+    endif
+    if (!can_.receive(frame)) then (yes)
+      break
+    endif
+    :handle(frame);
+  endwhile (no)
+stop
+}
+
+' uno_node.cpp
+partition "UnoNode::checkTimeouts()" {
+start
+  if (queue_.space() >= MIN_FREE_PLACES) then (yes)
+    :replies.count = 0;
+    :receiver_.checkTimeout(nowMs_, replies);
+    while (i < replies.count) is (yes)
+      :send(replies.frame[i]);
+    endwhile (no)
+  endif
+  :telemetry_.checkPeer();
+stop
+}
+
+' uno_node.cpp
+partition "UnoNode::sendReports()" {
+start
+  if (nowMs_ - lastHeartbeatMs_ >= HEARTBEAT_PERIOD_MS && queue_.space() > 0) then (yes)
+    :lastHeartbeatMs_ = nowMs_;
+    :send(telemetry_.heartbeat());
+  endif
+  if (nowMs_ - lastHousekeepingMs_ >= HOUSEKEEPING_PERIOD_MS) then (yes)
+    :lastHousekeepingMs_ = nowMs_;
+    :housekeepingDue_ = true;
+  endif
+  if (housekeepingDue_ && !sender_.active() && !receiver_.receiving() && work_ == WORK_NONE) then (yes)
+    :housekeepingDue_ = false;
+    :startHousekeeping();
+  endif
+stop
+}
+
+' uno_node.cpp
+partition "UnoNode::doWork()" {
+start
+note right
+One storage step per loop
+Next: 6_command_to_result
+end note
+  switch (work_)
+  case (WORK_OFFER)
+    :offerCommand();
+  case (WORK_FETCH)
+    :fetchCommand();
+  case (WORK_EXECUTE)
+    :executeCommand();
+  case (default)
+  endswitch
+stop
+}
+
+@enduml

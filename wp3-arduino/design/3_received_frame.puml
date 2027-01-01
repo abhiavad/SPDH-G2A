@@ -1,0 +1,77 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title What happens with a received frame
+
+
+' uno_node.cpp
+partition "UnoNode::handle()" {
+start
+  :frame = received;
+  if (WP3_FAULT_INJECTION is on) then (yes)
+    if (!faults_.onReceive(frame)) then (yes)
+      :return;
+      detach
+    endif
+  endif
+  switch (frame.id)
+  case (ID_TC_START, ID_TC_DATA)
+    :handleCommandFrame(frame);
+  case (ID_STATUS_REQ)
+    if (frame.dlc != STATUS_REQ_SIZE) then (yes)
+      :break;
+      detach
+    endif
+    :send(telemetry_.status());
+    :housekeepingDue_ = true;
+  case (ID_RESULT_REQ)
+    if (frame.dlc == RESULT_REQ_SIZE) then (yes)
+      :answerResultRequest(frame.data[0]);
+    endif
+  case (ID_TM_ACK)
+    :sender_.onAck(frame);
+  case (ID_TM_NACK)
+    :sender_.onNack(frame);
+  case (ID_HEARTBEAT_NUCLEO)
+    if (frame.dlc == HEARTBEAT_SIZE) then (yes)
+      :telemetry_.onPeerHeartbeat();
+    endif
+  case (default)
+  endswitch
+stop
+}
+
+' uno_node.cpp
+partition "UnoNode::handleCommandFrame()" {
+start
+note right
+Next: 4_message_checks
+end note
+  :replies.count = 0;
+  :complete = receiver_.onFrame(frame, nowMs_, replies);
+  while (i < replies.count) is (yes)
+    :send(replies.frame[i]);
+  endwhile (no)
+  if (complete) then (yes)
+    :work_ = WORK_OFFER;
+  endif
+stop
+}
+
+' uno_node.cpp
+partition "UnoNode::answerResultRequest()" {
+start
+note right
+The STM32 asks for a saved result
+end note
+  :error = store_.findResult(msgId, result, length, lastSeq);
+  if (error == ERR_NONE) then (yes)
+    :return returnResult(msgId, result, length, lastSeq);
+    detach
+  endif
+  :send(makeReply(ID_NACK, msgId, SEQ_MESSAGE, error));
+stop
+}
+
+@enduml

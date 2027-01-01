@@ -1,0 +1,33 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: states TmSender
+title States of TmSender: one result or housekeeping record to the STM32
+!pragma layout smetana
+
+state IDLE : Nothing to send
+state "A transfer is running" as ACTIVE {
+  state SEND : The next frame is ready
+  state WAIT_SEGMENT : Waits for the TM_ACK of one frame
+  state WAIT_MESSAGE : All frames accepted, waits for the final TM_ACK
+  state HOLD : The STM32 is busy or full, waits
+}
+
+[*] --> IDLE
+IDLE --> SEND : start()
+ACTIVE --> SEND : start()\nreplaces the running transfer
+SEND --> WAIT_SEGMENT : poll()\nthe frame goes out
+WAIT_SEGMENT --> SEND : onAck()\nnext frame
+WAIT_SEGMENT --> WAIT_MESSAGE : onAck()\nit was the last frame
+WAIT_SEGMENT --> SEND : retrySegment()\nno answer in time, or a NACK for this frame
+WAIT_SEGMENT --> SEND : retryMessage()\nNACK for the whole message
+WAIT_MESSAGE --> SEND : retryMessage()\nno answer in time, or a NACK for the whole message
+HOLD --> SEND : retryMessage()\nafter waiting
+WAIT_SEGMENT --> HOLD : onNack()\nbusy or full
+WAIT_MESSAGE --> HOLD : onNack()\nbusy or full
+WAIT_SEGMENT --> IDLE : onAck()\nfinal TM_ACK while the last frame waits
+WAIT_MESSAGE --> IDLE : onAck()\nfinal TM_ACK
+ACTIVE --> IDLE : onNack()\nan error that may not be retried,\nnot while in SEND
+ACTIVE --> IDLE : giveUp()\ntoo many attempts
+ACTIVE --> IDLE : abort()
+@enduml

@@ -1,0 +1,90 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title From a complete message to its result
+
+
+' uno_node.cpp
+partition "UnoNode::offerCommand()" {
+start
+note right
+Lucho's code decides: new, duplicate or refused.
+It saves a new command before we confirm it
+end note
+  :msgId = receiver_.msgId();
+  :work_ = WORK_NONE;
+  :answer = store_.offer(receiver_.type(), msgId, receiver_.payload(), receiver_.length());
+  if (!answer.ack) then (yes)
+    :diagnostics_.error(answer.code);
+    :send(makeReply(ID_NACK, msgId, SEQ_MESSAGE, answer.code));
+    :return;
+    detach
+  endif
+  if (answer.code == REPLY_NEW) then (yes)
+    :sender_.abort();
+  endif
+  :send(makeReply(ID_ACK_STORED, msgId, receiver_.lastSeq(), answer.code));
+  if (answer.code == REPLY_NEW) then (yes)
+    :work_ = WORK_FETCH;
+    :return;
+    detach
+  endif
+  :found = store_.findResult(msgId, result, length, lastSeq);
+  if (found == ERR_NONE) then (yes)
+    :returnResult(msgId, result, length, lastSeq);
+  endif
+  if (found == ERR_BUSY) then (yes)
+    :work_ = WORK_FETCH;
+  endif
+stop
+}
+
+' uno_node.cpp
+partition "UnoNode::fetchCommand()" {
+start
+note right
+Reads the saved command back.
+Also the first step after a restart
+end note
+  :pending = store_.takePending(command_);
+  if (pending == CommandStore::FAULT) then (yes)
+    :diagnostics_.error(ERR_STORAGE);
+  endif
+  :work_ = (pending == CommandStore::READY) ? WORK_EXECUTE : WORK_NONE;
+stop
+}
+
+' uno_node.cpp
+partition "UnoNode::executeCommand()" {
+start
+note right
+First save the result, then announce it
+end note
+  :work_ = WORK_NONE;
+  :length = executor_.execute(command_, result);
+  if (!store_.saveResult(command_.id, result, length)) then (yes)
+    :diagnostics_.error(ERR_STORAGE);
+    :return;
+    detach
+  endif
+  :returnResult(command_.id, result, length, lastSegment(command_.payloadLength));
+stop
+}
+
+' uno_node.cpp
+partition "UnoNode::returnResult()" {
+start
+note right
+Next: 7_sender_states
+end note
+  :send(makeReply(ID_TC_RESULT, msgId, result[0], lastSeq));
+  if (sender_.sendingResult() && sender_.msgId() == msgId) then (yes)
+    :return;
+    detach
+  endif
+  :sender_.start(TYPE_DONE, msgId, result, length);
+stop
+}
+
+@enduml
