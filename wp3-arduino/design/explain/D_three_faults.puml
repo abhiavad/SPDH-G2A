@@ -14,7 +14,7 @@ database "EEPROM" as E #C8E6C9
 
 == Fault 1: two bits change on the way. Text "A1bZ", message 02 ==
 S -[#C62828]x U : first piece, with 14 87 instead of 14 84
-U -> U : two wrong bits: cannot be repaired
+U -> U : two wrong bits: cannot be repaired.\nSays so on the Serial Monitor
 U -> S : NACK (0x111) 02 00 02
 note right : "Message 02, piece 00: error 02.\nSend that piece again"
 S -> U : TC_DATA (0x101) 02 00 14 84 13 04 06 18
@@ -47,7 +47,7 @@ legend bottom
   Red with a cross = the fault. Bytes are hexadecimal: message number, piece, then the answer or error code.
   Left out: the other ACKs, and the full result after TC_RESULT. They are in diagram B.
   ICD 3.3, 3.4 and 3.6  |  Requirements SYS-10 to 12, 16, 17, 21  |  Tests V-06, V-15, V-17
-  **Status:** these faults passed on the real Uno over USB, with a stand-in for the STM32 (1 and 2 with another
+  **Status:** these faults passed on the real Uno over USB in version 1.0, with a stand-in for the STM32 (1 and 2 with another
   command). Not run on a real CAN bus.
 endlegend
 @enduml

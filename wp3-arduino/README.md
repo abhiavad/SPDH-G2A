@@ -14,7 +14,8 @@ The Uno receives telecommands from the STM32 over CAN, repairs or refuses damage
 
 ## Status
 
-- **Tested:** on a computer, on a simulated Uno processor and on a real Uno R3 over USB. The program has not changed since that test (commit `c41c9fe`).
+- **Tested:** on a computer. Version 1.0 (commit `c41c9fe`) also ran on a real Uno R3 over USB.
+- **Not tested on the Uno yet:** the changes of version 1.5. The USB tests have to run again.
 - **Not tested yet:** everything on a real CAN bus. The CAN module is not there yet (P-02).
 - **Not final:** Lucho's WP4 code is a draft, and the open points below need a decision.
 
@@ -88,6 +89,20 @@ WP3 tasks: 1 MCP2515 setup, 2 CAN reception and reassembly, 3 Hamming, CRC and v
 | Message ID or CRC in the START | Found later. The message is asked for again with `01`, or stops after 2 s with `09` |
 | Version, flags or length in the START | Refuses it: NACK `05`, `0F` or `04` (P-34) |
 | Short frames: requests, acknowledgements, heartbeat | The ICD relies on the CRC of the CAN chip. A wrong size is ignored (P-20) |
+
+**On the Serial Monitor** (115200 baud) the Uno tells what was wrong, in the real program too. Good frames give no text. Byte 0 is the first data byte of the frame; bit 0 is the lowest. All bytes are hexadecimal.
+
+```
+Problem in frame: 101 02 00 14 85 13 04 06 18
+  Byte 3, bit 0 wrong: 85 must be 84. Data byte: 41
+  Repaired. Nothing has to be sent again
+Totals: accepted segments 5, repaired 1
+  refused 0, wrong CRC 0, not shown 0
+```
+
+- The program never waits for the text. It prints at most one line per loop, and only when the last one has gone out.
+- It keeps three reports. When more problems come at once, the others are only counted, under "not shown".
+- With a wrong CRC, nobody can know which bit was wrong: Hamming did not see it.
 
 ## Storage: how it works with Lucho's code
 
@@ -236,11 +251,11 @@ The simulated MCP2515 was written from the library source, so it cannot prove th
 
 | Build for the Uno | Program memory (of 32,256) | RAM (of 2,048) |
 | --- | --- | --- |
-| Real program, with 8 MHz filled in as an example | 19,352 | 1,281 |
-| USB tests | 23,054 | 1,188 |
-| CAN check, with 8 MHz filled in as an example | 12,246 | 1,265 |
+| Real program, with 8 MHz filled in as an example | 21,672 | 1,339 |
+| USB tests | 25,596 | 1,255 |
+| CAN check, with 8 MHz filled in as an example | 12,316 | 1,323 |
 
-Built with Arduino CLI and AVR core 1.8.6. In simavr 1.6, a simulated ATmega328P, the real program leaves about 242 bytes of RAM free. Measure again after every larger change.
+Built with Arduino CLI and AVR core 1.8.6. In simavr 1.6, a simulated ATmega328P, the real program leaves about 180 bytes of RAM free, and one line of text on the Serial Monitor takes about 1 ms. Measure again after every larger change.
 
 ### On the Uno, over USB
 
@@ -296,6 +311,7 @@ Not done yet. Wiring for a loose MCP2515 module with TJA1050. Source: DomoticX; 
 
 ## Versions
 
+- **1.5:** the Serial Monitor tells which received frames were damaged, what was repaired and what the STM32 was asked to send again. The tests let the STM32 send damaged frames. What goes over the bus changes in one place only, the "last error" in the reports: it now also names damaged storage from the start (P-30) and a refused RESULT_REQ (P-33). One place for the counters, one for the refusals of `uno_node`, and the watchdog time moved to `board/`.
 - **1.4:** every module that makes decisions is also tested on its own, in the order of the layers. No change in the program.
 - **1.3:** four diagrams that explain the design. Errors in the other diagrams corrected, and time limits, requirements, tests and open points added to them. P-30 to P-32 added. No change in the program.
 - **1.0:** the version that all further work builds on.
