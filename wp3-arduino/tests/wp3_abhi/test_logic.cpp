@@ -22,15 +22,6 @@ struct LogicBench : private FakeStore, Bench {
 static const CanFrame START_A = frameOf(0x100, {1, 1, 3, 0, 3, 1, 0xDE, 0xA2});
 static const CanFrame DATA_A = frameOf(0x101, {1, 0, 0, 0x1E, 0, 0, 0x10, 0x07});
 
-static void testCommandCheck() {
-    auto c = [](uint8_t type, Bytes p) { return checkCommand(type, p.data(), (uint8_t)p.size()); };
-    CHECK(c(1, {1}) == 0); CHECK(c(1, {2}) == 0); CHECK(c(1, {3, 0, 1}) == 0); CHECK(c(1, {4, 0}) == 0); CHECK(c(1, {5}) == 0);
-    CHECK(c(1, {6}) == 0x06); CHECK(c(1, {0}) == 0x06);
-    CHECK(c(1, {1, 0}) == 0x04); CHECK(c(1, {3, 0}) == 0x04);
-    CHECK(c(1, {3, 1, 1}) == 0x15); CHECK(c(1, {3, 0, 2}) == 0x15); CHECK(c(1, {4, 1}) == 0x15);
-    CHECK(c(7, {'A', 'z', '9'}) == 0); CHECK(c(7, {'A', ' '}) == 0x0A);
-}
-
 // Every answer and every result must be what Simon's simulated boards give:
 // check_command() and carry_out() in his fake_STM32.py. The commands come in the same order.
 static void testAgainstSimon() {
@@ -278,7 +269,7 @@ static void testBlockedBus() {
 }
 
 int main() {
-    testCommandCheck(); testAgainstSimon(); testReferenceA(); testReferenceB(); testReferenceC();
+    testAgainstSimon(); testReferenceA(); testReferenceB(); testReferenceC();
     testReceptionErrors(); testStoreAnswers(); testRecoveryAfterReset(); testCommands();
     testHeartbeat(); testSenderRetries(); testFaultInjection(); testBlockedBus();
     return report("Program tests");
