@@ -2,6 +2,7 @@
 #include "../program/wp3_config.h"
 #if WP3_CAN_CHECK
 #include "can_check.h"
+#include "../board/serial_text.h"
 #include "usb_text.h"
 
 bool checkLoopback(Adafruit_MCP2515& chip, CanPort& can) {

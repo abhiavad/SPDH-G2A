@@ -17,14 +17,3 @@ void printNumber(const __FlashStringHelper* name, long number) {
     Serial.print(name);
     Serial.println(number, DEC);
 }
-
-void printFrame(char direction, const CanFrame& frame) {
-    Serial.print(direction);
-    Serial.print(F(" "));
-    Serial.print(frame.id, HEX);
-    for (uint8_t i = 0; i < frame.dlc; i++) {
-        Serial.print(frame.data[i] < 0x10 ? F(" 0") : F(" "));
-        Serial.print(frame.data[i], HEX);
-    }
-    Serial.println();
-}

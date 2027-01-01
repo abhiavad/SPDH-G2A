@@ -1,0 +1,151 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title The lines of one problem report
+caption ICD 3.1 and 3.5  |  Requirements SYS-24, 25  |  Tests V-05 to V-07
+
+
+' board/serial_monitor.cpp
+partition "printReceived()" {
+start
+note right
+The frame as it arrived
+end note
+  if (frame.id == 0) then (yes)
+    :Serial.println(F("Problem: the rest of a message did not come"));
+    :return;
+    detach
+  endif
+  :Serial.print(F("Problem in frame"));
+  :printFrame(':', frame);
+stop
+}
+
+' board/serial_monitor.cpp
+partition "printCodeword()" {
+start
+note right
+Which bit was wrong, found again
+with Jos's Hamming code
+end note
+  :at = (uint8_t)(DATA_HEADER + CODEWORD_SIZE * number);
+  if (frame.id != ID_TC_DATA || at + 1 >= frame.dlc) then (yes)
+    :return;
+    detach
+  endif
+  :word = (uint16_t)((uint16_t)frame.data[at] << 8 | frame.data[at + 1]);
+  :status = codec::hamming_decode(word, value);
+  if (status == codec::HammingStatus::OK) then (yes)
+    :return;
+    detach
+  endif
+  if (status == codec::HammingStatus::UNCORRECTABLE) then (yes)
+    :Serial.print(F(" Bytes "));
+    :Serial.print(at, DEC);
+    :Serial.print(F(" and "));
+    :Serial.print(at + 1, DEC);
+    :Serial.println(F(": damaged, cannot be repaired"));
+    :return;
+    detach
+  endif
+  :right = codec::hamming_encode(value);
+  while ((word ^ right) >> bit != 1) is (yes)
+    :bit++;
+  endwhile (no)
+  :place = bit < 8 ? at + 1 : at;
+  :Serial.print(F(" Byte "));
+  :Serial.print(place, DEC);
+  :Serial.print(F(", bit "));
+  :Serial.print(bit % 8, DEC);
+  :Serial.print(F(" wrong: "));
+  :printByte(frame.data[place]);
+  :Serial.print(F(" must be "));
+  :printByte((uint8_t)(bit < 8 ? right : right >> 8));
+  :Serial.print(F(". Data byte: "));
+  :printByte(value);
+  :Serial.println();
+stop
+}
+
+' board/serial_monitor.cpp
+partition "reason()" {
+start
+note right
+The names of the error codes in the ICD
+end note
+  switch (error)
+  case (ERR_CRC)
+    :return F("wrong CRC of the message, place not known");
+    detach
+  case (ERR_HAMMING)
+    :return F("more than one wrong bit in a codeword");
+    detach
+  case (ERR_SEQUENCE)
+    :return F("not the segment that was expected");
+    detach
+  case (ERR_LENGTH)
+    :return F("wrong length");
+    detach
+  case (ERR_VERSION)
+    :return F("wrong version");
+    detach
+  case (ERR_FLAGS)
+    :return F("wrong flags");
+    detach
+  case (ERR_COMMAND)
+    :return F("arrived well, but unknown command");
+    detach
+  case (ERR_CHARACTER)
+    :return F("arrived well, but character not allowed");
+    detach
+  case (ERR_PARAMETER)
+    :return F("arrived well, but parameter not allowed");
+    detach
+  case (ERR_BUSY)
+    :return F("another message is still coming in");
+    detach
+  case (ERR_MESSAGE_TIMEOUT)
+    :return F("nothing new for 2 s");
+    detach
+  case (default)
+    :return F("see the code in the NACK");
+    detach
+  endswitch
+}
+
+' board/serial_monitor.cpp
+partition "printAnswer()" {
+start
+note right
+What the STM32 was asked to do
+end note
+  :Serial.print(F(" Sent NACK"));
+  while (i = 0; i < REPLY_SIZE; i++) is (yes)
+    :Serial.print(' ');
+    :printByte(nack[i]);
+  endwhile (no)
+  :seq = nack[1];
+  switch (nack[2])
+  case (ERR_CRC, ERR_HAMMING, ERR_SEQUENCE, ERR_MESSAGE_TIMEOUT)
+    if (seq == SEQ_START || seq == SEQ_MESSAGE) then (yes)
+      :Serial.println(F(": send the whole message again"));
+      :return;
+      detach
+    endif
+    :Serial.print(F(": send segment "));
+    :Serial.print(seq, DEC);
+    :Serial.println(F(" again"));
+    :return;
+    detach
+  case (ERR_BUSY)
+    :Serial.println(F(": wait, then try again"));
+    :return;
+    detach
+  case (default)
+    :Serial.println(F(": refused"));
+  endswitch
+stop
+}
+
+@enduml

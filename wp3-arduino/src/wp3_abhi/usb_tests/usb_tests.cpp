@@ -2,6 +2,7 @@
 #include "../program/wp3_config.h"
 #if WP3_USB_TEST
 #include "usb_tests.h"
+#include "../board/serial_text.h"
 #include "codec_check.h"
 #include "storage_check.h"
 #include "usb_text.h"

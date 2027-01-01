@@ -91,6 +91,10 @@ const uint8_t TX_QUEUE_SIZE    = 8;
 const uint8_t MIN_FREE_PLACES  = 3;
 static_assert(TX_QUEUE_SIZE >= MIN_FREE_PLACES, "the queue is smaller than the places it must keep free");
 
+// [OWN] Problem reports that wait to be printed on the Serial Monitor. More at once are left out and
+// counted, because the program never waits for the text. Each one takes 15 bytes of RAM.
+const uint8_t MONITOR_REPORTS  = 3;
+
 // ==========================================================
 // CHOICES THAT THE DOCUMENTS LEAVE OPEN
 // ==========================================================

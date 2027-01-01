@@ -53,7 +53,7 @@ module() {
     name=$1; shift
     add "$@" $T/modules/test_$name.cpp
     compile_and_run test_$name -Wshadow -I$LAYERS/src/wp4_lucho \
-        $LAYERS/$T/modules/test_$name.cpp $(find $LAYERS/src -name '*.cpp')
+        $LAYERS/$T/modules/test_$name.cpp $(find $LAYERS -name '*.cpp' -not -path '*/modules/*')
     [ "$name" != "test_$LAST" ] || exit 0
 }
 P=src/wp3_abhi/program
@@ -68,6 +68,7 @@ module telemetry        $P/telemetry.*
 module command_executor $P/command_executor.*
 module fault_hook       $P/fault_hook.*
 module wp4_store        $P/wp4_store.*
+module serial_monitor   src/wp3_abhi/board/serial_*.* $T/simulated_uno/simulated_uno.*
 if [ -n "$LAST" ]; then echo "There is no module $LAST in this list."; exit 1; fi
 
 # WP3 as a whole: the logic alone, with Lucho's code, and then the sketch in its three builds.

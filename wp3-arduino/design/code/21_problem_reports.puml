@@ -1,0 +1,144 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title Problems with received frames, on the Serial Monitor
+!$MONITOR_REPORTS = 3
+caption ICD 3.5  |  Requirements SYS-24, 25  |  Tests V-05 to V-07
+
+
+' board/serial_monitor.cpp
+partition "SerialMonitor::add()" {
+start
+note right
+Room for $MONITOR_REPORTS reports.
+More at once are only counted
+end note
+  if (count_ == MONITOR_REPORTS) then (yes)
+    if (leftOut_ != 255) then (yes)
+      :leftOut_++;
+    endif
+    :return;
+    detach
+  endif
+  :reports_[count_++] = report;
+stop
+}
+
+' board/serial_monitor.cpp
+partition "SerialMonitor::printLine()" {
+start
+note right
+One line per loop, and only when the
+buffer of Serial is empty: never wait
+end note
+  if (count_ == 0 && line_ < TOTALS) then (yes)
+    :return;
+    detach
+  endif
+  if (Serial.availableForWrite() < EMPTY_BUFFER) then (yes)
+    :return;
+    detach
+  endif
+  if (line_ < TOTALS) then (yes)
+    :printReport(reports_[0]);
+  else (no)
+    if (line_ == TOTALS) then (yes)
+      :Serial.print(F("Totals: accepted segments "));
+      :Serial.print((unsigned long)totals.acceptedSegments, DEC);
+      :Serial.print(F(", repaired "));
+      :Serial.println((unsigned long)totals.counters.fecCorrected, DEC);
+    else (no)
+      :Serial.print(F(" refused "));
+      :Serial.print((unsigned long)totals.counters.faultyMessages, DEC);
+      :Serial.print(F(", wrong CRC "));
+      :Serial.print((unsigned long)totals.crcErrors, DEC);
+      :Serial.print(F(", not shown "));
+      :Serial.println(leftOut_, DEC);
+    endif
+  endif
+  :nextLine();
+stop
+}
+
+' board/serial_monitor.cpp
+partition "SerialMonitor::nextLine()" {
+start
+note right
+The totals come after the last report
+end note
+  :line_++;
+  if (line_ == TOTALS) then (yes)
+    :count_--;
+    :memmove(&reports_[0], &reports_[1], count_ * sizeof(ProblemReport));
+    if (count_ > 0) then (yes)
+      :line_ = RECEIVED;
+    endif
+  endif
+  if (line_ > TOTALS_2) then (yes)
+    :line_ = RECEIVED;
+  endif
+stop
+}
+
+' board/serial_monitor.cpp
+partition "SerialMonitor::printReport()" {
+start
+note right
+One report is at most 6 lines.
+Next: 22_problem_texts
+end note
+  switch (line_)
+  case (RECEIVED)
+    :printReceived(report.received);
+  case (CODEWORD_1, CODEWORD_2, CODEWORD_3)
+    :printCodeword(report.received, (uint8_t)(line_ - CODEWORD_1));
+  case (REASON)
+    if (report.outcome != ProblemReport::REFUSED) then (yes)
+      :break;
+      detach
+    endif
+    :Serial.print(F(" Reason: "));
+    :Serial.println(reason(report.nack[2]));
+  case (default)
+    if (report.outcome == ProblemReport::REFUSED) then (yes)
+      :printAnswer(report.nack);
+    endif
+    if (report.outcome == ProblemReport::REPAIRED) then (yes)
+      :Serial.println(F(" Repaired. Nothing has to be sent again"));
+    endif
+    if (report.outcome == ProblemReport::IGNORED) then (yes)
+      :Serial.println(F(" Ignored, no answer: wrong message ID or size"));
+    endif
+  endswitch
+stop
+}
+
+' board/serial_text.cpp
+partition "printFrame()" {
+start
+note right
+Also used by the tests over USB
+end note
+  :Serial.print(before);
+  :Serial.print(' ');
+  :Serial.print(frame.id, HEX);
+  while (i = 0; i < frame.dlc; i++) is (yes)
+    :Serial.print(' ');
+    :printByte(frame.data[i]);
+  endwhile (no)
+  :Serial.println();
+stop
+}
+
+' board/serial_text.cpp
+partition "printByte()" {
+start
+  if (value < 0x10) then (yes)
+    :Serial.print('0');
+  endif
+  :Serial.print(value, HEX);
+stop
+}
+
+@enduml

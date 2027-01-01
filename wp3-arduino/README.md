@@ -25,7 +25,7 @@ The ICD and other team documents call this board "Nano". The firmware is made fo
 | Folder | What is in it |
 | --- | --- |
 | `src/wp3_abhi/program/` | The program. No hardware, so a computer can test it |
-| `src/wp3_abhi/board/` | The hardware: CAN chip, output pin, EEPROM, watchdog |
+| `src/wp3_abhi/board/` | The hardware: CAN chip, output pin, EEPROM, Serial Monitor, watchdog |
 | `src/wp3_abhi/usb_tests/` | Tests that run on the Uno. Not part of the real program |
 | `src/wp2_jos/`, `src/wp4_lucho/` | Teammates' code, unchanged |
 | `design/explain/` | Four diagrams that explain the design. **Start here** |
@@ -55,6 +55,8 @@ Start with the four diagrams in `design/explain/`. Then read the program in this
 | `board/can_adafruit` | The CAN chip | 1 |
 | `board/output_pin.h` | The output pin | 5 |
 | `board/uno_eeprom.h` | The EEPROM functions that Lucho's code asks for | 4 |
+| `board/serial_monitor` | Tells on the Serial Monitor what was wrong with a received frame | 7 |
+| `board/serial_text` | How a byte and a frame look on the Serial Monitor | - |
 | `board/watchdog` | Restarts the board when the program hangs | 7 |
 | `wp3-arduino.ino` | Creates the modules and connects them | - |
 
@@ -112,7 +114,7 @@ There are two sets. Each picture names its ICD sections, requirements (SYS) and 
 | Folder | For | Diagrams |
 | --- | --- | --- |
 | `design/explain/` | Understanding the design, in plain words. Each fits on one page or slide | A the system, B one command with its real frames, C a saved command and a restart, D three faults |
-| `design/code/` | Checking the code. They are its pseudocode, with the names of the code | 01 to 20, see below |
+| `design/code/` | Checking the code. They are its pseudocode, with the names of the code | 01 to 22, see below |
 
 | Subject | Diagrams in `design/code/` |
 | --- | --- |
@@ -122,6 +124,7 @@ There are two sets. Each picture names its ICD sections, requirements (SYS) and 
 | Send the result | `12_sender`, `13_sender_answers`, `14_sender_states`, `15_send_queue` |
 | Health and test faults | `16_health`, `17_fault_hook` |
 | Hardware | `18_can_chip`, `19_eeprom` |
+| Serial Monitor | `21_problem_reports`, `22_problem_texts` |
 
 **Code and diagram change together, in the same commit.**
 
@@ -219,11 +222,11 @@ Needs `g++` and Python. Run `sh tests/run_tests.sh`, on Windows in Git Bash. Wit
 
 | Test | Expected | What it checks |
 | --- | --- | --- |
-| `check_diagrams.py` | 24 diagrams, 0 differences | The diagrams in `design/` against the code |
+| `check_diagrams.py` | 26 diagrams, 0 differences | The diagrams in `design/` against the code |
 | `check_with_simon.py` | 42 checks, 0 problems | The ICD values, and the answer to each command, against Simon's code |
 | `test_codec` | 67792 checks, 0 different | Jos's code against Simon's, for every codeword with one and two wrong bits |
 | Lucho's own tests | 85837 checks, 0 wrong | His storage code |
-| One module at a time (`modules/`) | `can_frame` 13, `diagnostics` 11, `command_check` 24, `tc_receiver` 23, `tm_sender` 28, `send_queue` 9, `telemetry` 16, `command_executor` 7, `fault_hook` 24, `wp4_store` 18 checks, 0 failed | Each module with only the modules below it. A module that needs a higher one does not build |
+| One module at a time (`modules/`) | `can_frame` 13, `diagnostics` 11, `command_check` 24, `tc_receiver` 23, `tm_sender` 28, `send_queue` 9, `telemetry` 16, `command_executor` 7, `fault_hook` 24, `wp4_store` 18, `serial_monitor` 11 checks, 0 failed | Each module with only the modules below it. A module that needs a higher one does not build |
 | `test_logic` | 97 checks, 0 failed | The program without hardware: the reference frames A, B and C of the ICD, errors, timeouts, retries, a blocked bus |
 | `test_storage` | 66 checks, 0 failed | The program with Lucho's code: a restart in every state, a power cut after every written byte, damaged memory |
 | `test_usb_tests` | 20 checks, 0 failed | The USB tests themselves, with an EEPROM as slow as the real one |

@@ -8,6 +8,9 @@
 
 struct SimulatedUno {
     std::string serial;               // everything printed to Serial
+    double buffered = 0;              // characters that Serial still has to send
+    unsigned long sentMs = 0;
+    int serialWaits = 0;              // times that the program had to wait for Serial
     unsigned long ms = 0;
     uint8_t pin[32] = {0};
 };

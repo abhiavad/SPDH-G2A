@@ -23,4 +23,18 @@ void delay(unsigned long ms) {
 }
 void delayMicroseconds(unsigned int) {}
 void yield() {}
-size_t SerialPort::write(uint8_t b) { uno.serial += (char)b; return 1; }
+
+// The buffer of the real Serial holds 63 characters. At 115200 baud, 11.52 go out per ms. A line end
+// counts as two, as on the Uno.
+int SerialPort::availableForWrite() {
+    uno.buffered -= (double)(uno.ms - uno.sentMs) * 11.52;
+    if (uno.buffered < 0) uno.buffered = 0;
+    uno.sentMs = uno.ms;
+    return 63 - (int)(uno.buffered + 0.999);
+}
+size_t SerialPort::write(uint8_t b) {
+    uno.serial += (char)b;
+    uno.buffered += b == '\n' ? 2 : 1;
+    if (availableForWrite() < 0) { uno.serialWaits++; uno.buffered = 63; }
+    return 1;
+}

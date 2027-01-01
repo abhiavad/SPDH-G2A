@@ -36,12 +36,16 @@ public:
     virtual size_t write(const uint8_t* b, size_t n) { size_t k = 0; while (n--) k += write(*b++); return k; }
     size_t print(const char* s) { return write((const uint8_t*)s, strlen(s)); }
     size_t print(char c) { return write((uint8_t)c); }
-    size_t print(long v, int base) {
+    size_t print(int v, int base) { return print((unsigned long)v, base); }
+    size_t print(long v, int base) { return print((unsigned long)v, base); }
+    size_t print(unsigned long v, int base) {
         char t[12]; int i = 11; t[i] = 0;
         do { t[--i] = "0123456789ABCDEF"[v % base]; v /= base; } while (v);
         return print(&t[i]);
     }
+    size_t println(int v, int base) { return print(v, base) + println(); }
     size_t println(long v, int base) { return print(v, base) + println(); }
+    size_t println(unsigned long v, int base) { return print(v, base) + println(); }
     size_t println(const char* s) { return print(s) + println(); }
     size_t println() { return print("\n"); }
 };
@@ -62,6 +66,7 @@ public:
     int available() override { return *typed != 0; }
     int read() override { return *typed ? *typed++ : -1; }
     void flush() {}
+    int availableForWrite();
     int peek() override { return -1; }
 };
 extern SerialPort Serial;

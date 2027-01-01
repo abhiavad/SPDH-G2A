@@ -47,6 +47,25 @@ public:
 };
 
 // ==========================================================
+// PROBLEMS WITH RECEIVED FRAMES
+// ==========================================================
+
+// One received frame that was not right, and what this program did with it.
+struct ProblemReport {
+    enum Outcome : uint8_t { REPAIRED, REFUSED, IGNORED };
+
+    CanFrame received;  // as it arrived. ID 0: no frame, the rest of a message did not come
+    Outcome  outcome;
+    uint8_t  nack[icd::REPLY_SIZE];  // the NACK that was sent, only for REFUSED
+};
+
+// Only for a person who watches. The program does the same when nobody listens.
+class ProblemLog {
+public:
+    virtual void add(const ProblemReport& report) = 0;  // must return at once
+};
+
+// ==========================================================
 // COMMAND STORAGE
 // ==========================================================
 

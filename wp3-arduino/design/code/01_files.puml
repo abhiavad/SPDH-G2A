@@ -52,6 +52,7 @@ package "WP3, Abhi: program/" {
   }
   class icd
   class interfaces {
+    add()
     counters()
     damaged()
     findResult()
@@ -140,6 +141,14 @@ package "WP3, Abhi: board/" {
     get()
     set()
   }
+  class serial_monitor {
+    add()
+    printLine()
+  }
+  class serial_text {
+    printByte()
+    printFrame()
+  }
   class uno_eeprom {
     prepare()
     read()
@@ -174,6 +183,11 @@ interfaces --> can_frame
 interfaces --> fdir
 output_pin --> interfaces
 send_queue --> interfaces
+serial_monitor --> codec
+serial_monitor --> diagnostics
+serial_monitor --> interfaces
+serial_monitor --> serial_text
+serial_text --> can_frame
 sketch --> can_adafruit
 sketch --> output_pin
 sketch --> uno_eeprom
