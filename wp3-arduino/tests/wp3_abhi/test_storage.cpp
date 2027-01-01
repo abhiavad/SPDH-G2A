@@ -10,8 +10,6 @@
 #include "../../src/wp3_abhi/board/uno_eeprom.h"
 #include "../../src/wp3_abhi/program/wp4_store.h"
 
-static bool isNew(Answer a) { return a.ack && a.code == 0; }
-static bool isDuplicate(Answer a) { return a.ack && a.code == 1; }
 static bool provision(Memory& m) { Fdir f(m, NODE_NANO); f.recover(); return f.provision(); }
 
 // One Uno between two restarts.
@@ -87,20 +85,7 @@ static void testFailures() {
     { FakeMemory m(false); provision(m); { Uno n(m); n.command(1, 1, ON); }
       m.cells[1][20] ^= 1; m.cells[0][20] ^= 1;   // damaged while switched off
       Uno n(m); CHECK(!n.ok && n.store.damaged()); n.run(20); CHECK(n.out.state == 0); }
-    { FakeMemory m(false); provision(m); Wp4Store s(m); s.begin();  // "started" cannot be saved
-      Record c;
-      CHECK(isNew(s.offer(1, 1, ON.data(), 3)));
-      m.failNextWrite = true;
-      CHECK(s.takePending(c) == CommandStore::FAULT);
-      CHECK(isDuplicate(s.offer(1, 1, ON.data(), 3)));
-      CHECK(s.takePending(c) == CommandStore::READY && c.id == 1 && c.payloadLength == 3 && !memcmp(c.payload, ON.data(), 3));
-      CHECK(s.takePending(c) == CommandStore::NOTHING); }
-    { FakeMemory m(false); provision(m); Wp4Store s(m); s.begin();  // result cannot be saved
-      Record c; const uint8_t r[4] = {0, 3, 0, 1};
-      s.offer(1, 1, ON.data(), 3); s.takePending(c);
-      m.failAllWrites = true;
-      CHECK(!s.saveResult(1, r, 4) && s.counters().storageErrors == 3 && s.pendingRecords() == 1); }
-    { FakeMemory m(false); provision(m); Uno n(m); n.run(5);  // the same through the program
+    { FakeMemory m(false); provision(m); Uno n(m); n.run(5);  // saving fails
       m.failAllWrites = true; n.command(1, 1, ON);
       CHECK(n.has(0x111, {1, 0xFE, 0x0D}) && n.out.state == 0);
       m.failAllWrites = false; n.command(1, 1, ON);

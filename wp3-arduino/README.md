@@ -209,9 +209,9 @@ Needs `g++` and Python. Run `sh tests/run_tests.sh`, on Windows in Git Bash. Wit
 | `check_with_simon.py` | 42 checks, 0 problems | The ICD values, and the answer to each command, against Simon's code |
 | `test_codec` | 67792 checks, 0 different | Jos's code against Simon's, for every codeword with one and two wrong bits |
 | Lucho's own tests | 85837 checks, 0 wrong | His storage code |
-| One module at a time (`modules/`) | `can_frame` 13, `diagnostics` 8, `command_check` 24, `tc_receiver` 19, `tm_sender` 28, `send_queue` 9, `telemetry` 16, `command_executor` 7, `fault_hook` 24 checks, 0 failed | Each module with only the modules below it. A module that needs a higher one does not build |
+| One module at a time (`modules/`) | `can_frame` 13, `diagnostics` 8, `command_check` 24, `tc_receiver` 19, `tm_sender` 28, `send_queue` 9, `telemetry` 16, `command_executor` 7, `fault_hook` 24, `wp4_store` 18 checks, 0 failed | Each module with only the modules below it. A module that needs a higher one does not build |
 | `test_logic` | 95 checks, 0 failed | The program without hardware: the reference frames A, B and C of the ICD, errors, timeouts, retries, a blocked bus |
-| `test_storage` | 70 checks, 0 failed | The program with Lucho's code: a restart in every state, a power cut after every written byte, damaged memory |
+| `test_storage` | 64 checks, 0 failed | The program with Lucho's code: a restart in every state, a power cut after every written byte, damaged memory |
 | `test_usb_tests` | 20 checks, 0 failed | The USB tests themselves, with an EEPROM as slow as the real one |
 | `test_real_program` | 36 and 6 checks, 0 failed | The whole sketch and the CAN check, with the real library and a simulated MCP2515 |
 
