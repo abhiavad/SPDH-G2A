@@ -90,7 +90,7 @@ WP3 tasks: 1 MCP2515 setup, 2 CAN reception and reassembly, 3 Hamming, CRC and v
 | A setting: crystal, pin, speed, time | `wp3_config.h` | Run the tests |
 | An open rule | The place named in "Open points" | Run the tests |
 | A value of the ICD | The ICD first, then `icd.h`. If Lucho's `config.h` has it, he changes it | Run the tests. They compare with Simon |
-| Add a command | 1. `icd.h`: its code. 2. `checkCommand()`: may it be saved? 3. `execute()` in `command_executor.cpp`: what it does. 4. `test_logic.cpp` and the series in `usb_tests.cpp` | Run the tests. A command that is missing in step 2 is refused with NACK `06` |
+| Add a command | 1. `icd.h`: its code. 2. `checkCommand()`: may it be saved? 3. `execute()` in `command_executor.cpp`: what it does. 4. `test_command_check.cpp`, `test_command_executor.cpp` and the series in `usb_tests.cpp` | Run the tests. A command that is missing in step 2 is refused with NACK `06` |
 | Teammates' code | Never here. Ask the owner, or take the update | See below |
 
 ### Working with the diagrams
@@ -279,6 +279,7 @@ Not done yet. Wiring for a loose MCP2515 module with TJA1050. Source: DomoticX; 
 
 ## Versions
 
+- **1.4:** every module that makes decisions is also tested on its own, in the order of the layers. No change in the program.
 - **1.3:** four diagrams that explain the design. Errors in the other diagrams corrected, and time limits, requirements, tests and open points added to them. P-30 to P-32 added. No change in the program.
 - **1.0:** the version that all further work builds on.
   - One folder per person and per job. The three separate test sketches became part of the main sketch (`WP3_BUILD`), so nothing is copied twice.
