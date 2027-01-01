@@ -45,18 +45,32 @@ stop
 ' uno_node.cpp
 partition "UnoNode::handleCommandFrame()" {
 start
-note right
-Next: 4_message_checks
-end note
   :replies.count = 0;
   :complete = receiver_.onFrame(frame, nowMs_, replies);
-  while (i < replies.count) is (yes)
+  while (i = 0; i < replies.count; i++) is (yes)
     :send(replies.frame[i]);
   endwhile (no)
   if (complete) then (yes)
     :work_ = WORK_OFFER;
   endif
 stop
+}
+
+' tc_receiver.cpp
+partition "TcReceiver::onFrame()" {
+start
+note right
+Next: 05_start_frame
+end note
+  if (frame.id == ID_TC_START) then (yes)
+    :onStart(frame, nowMs, replies);
+  endif
+  if (frame.id == ID_TC_DATA) then (yes)
+    :return onData(frame, nowMs, replies);
+    detach
+  endif
+  :return false;
+  detach
 }
 
 ' uno_node.cpp

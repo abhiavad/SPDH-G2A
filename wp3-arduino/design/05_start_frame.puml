@@ -1,0 +1,91 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title TC_START: the announcement of a message
+
+
+' tc_receiver.cpp
+partition "TcReceiver::onStart()" {
+start
+note right
+Next: 06_data_frame
+end note
+  if (frame.dlc < DATA_HEADER) then (yes)
+    :return;
+    detach
+  endif
+  :d = frame.data;
+  :msgId = d[START_MSG_ID];
+  if (msgId == MSG_ID_HOUSEKEEPING) then (yes)
+    :return;
+    detach
+  endif
+  if (frame.dlc != START_SIZE) then (yes)
+    :return nack(msgId, SEQ_START, ERR_LENGTH, replies);
+    detach
+  endif
+  if (d[START_VERSION] != VERSION) then (yes)
+    :return nack(msgId, SEQ_START, ERR_VERSION, replies);
+    detach
+  endif
+  if (d[START_FLAGS] != FLAGS_COMMAND && d[START_FLAGS] != FLAGS_DATA) then (yes)
+    :return nack(msgId, SEQ_START, ERR_FLAGS, replies);
+    detach
+  endif
+  :length = d[START_LENGTH_LOW];
+  if (d[START_LENGTH_HIGH] != 0 || length == 0 || length > MAX_PAYLOAD || d[START_TOTAL_FRAMES] != frameCount(length)) then (yes)
+    :return nack(msgId, SEQ_START, ERR_LENGTH, replies);
+    detach
+  endif
+  if (state_ == RECEIVING) then (yes)
+    if (memcmp(start_, d, START_SIZE) != 0) then (yes)
+      :return nack(msgId, SEQ_START, ERR_BUSY, replies);
+      detach
+    endif
+    if (nextSeq_ == 0) then (yes)
+      :replies.add(makeReply(ID_ACK, msgId, SEQ_START, REPLY_DUPLICATE));
+      :return;
+      detach
+    endif
+  endif
+  :memcpy(start_, d, START_SIZE);
+  :type_ = (d[START_FLAGS] == FLAGS_COMMAND) ? TYPE_TC : TYPE_TEST_DATA;
+  :nextSeq_ = 0;
+  :lastNewDataMs_ = nowMs;
+  :state_ = RECEIVING;
+  :replies.add(makeReply(ID_ACK, msgId, SEQ_START, REPLY_NEW));
+stop
+}
+
+' tc_receiver.cpp
+partition "TcReceiver::nack()" {
+start
+note right
+Every refusal passes here
+end note
+  :diagnostics_.error(error);
+  :replies.add(makeReply(ID_NACK, msgId, seq, error));
+stop
+}
+
+' tc_receiver.h
+partition "Replies::add()" {
+start
+note right
+One frame causes at most two replies
+end note
+  if (count < 2) then (yes)
+    :frame[count++] = f;
+  endif
+stop
+}
+
+' tc_receiver.h
+partition "TcReceiver::receiving()" {
+start
+  :return state_ == RECEIVING;
+  detach
+}
+
+@enduml

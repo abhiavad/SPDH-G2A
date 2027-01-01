@@ -1,0 +1,78 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title The connection to the CAN chip
+
+
+' board/can_adafruit.cpp
+partition "CanAdafruit::begin()" {
+start
+note right
+chip_ is the Adafruit library
+end note
+  if (PIN_CAN_CS == PIN_NOT_SET || MCP2515_CLOCK_HZ == 0) then (yes)
+    :return false;
+    detach
+  endif
+  :chip_.setClockFrequency(MCP2515_CLOCK_HZ);
+  :return chip_.begin(CAN_BITRATE_BPS) != 0;
+  detach
+}
+
+' board/can_adafruit.cpp
+partition "CanAdafruit::receive()" {
+start
+  :chip_.parsePacket();
+  :id = chip_.packetId();
+  if (id < 0) then (yes)
+    :return false;
+    detach
+  endif
+  :usable = !chip_.packetExtended() && !chip_.packetRtr();
+  :frame.id = usable ? (uint16_t)id : ID_UNUSABLE;
+  :frame.dlc = 0;
+  while (i = 0; i < MAX_FRAME_SIZE; i++) is (yes)
+    :frame.data[i] = 0;
+  endwhile (no)
+  while (chip_.available() && frame.dlc < MAX_FRAME_SIZE) is (yes)
+    :frame.data[frame.dlc++] = (uint8_t)chip_.read();
+  endwhile (no)
+  :return true;
+  detach
+}
+
+' board/can_adafruit.cpp
+partition "CanAdafruit::send()" {
+start
+  :chip_.beginPacket(frame.id);
+  while (i = 0; i < frame.dlc; i++) is (yes)
+    :chip_.write(frame.data[i]);
+  endwhile (no)
+  :lastSendFailed_ = (chip_.endPacket() == 0);
+  :return !lastSendFailed_;
+  detach
+}
+
+' board/can_adafruit.cpp
+partition "readRegister()" {
+start
+note right
+The error counters. The library
+has no public function for them
+end note
+  if (!READ_CAN_ERROR_COUNTERS) then (yes)
+    :return 0;
+    detach
+  endif
+  :bytes[3] = {MCP2515_READ, address, 0};
+  :SPI.beginTransaction(SPISettings(MCP2515_SPI_HZ, MSBFIRST, SPI_MODE0));
+  :digitalWrite(PIN_CAN_CS, LOW);
+  :SPI.transfer(bytes, sizeof(bytes));
+  :digitalWrite(PIN_CAN_CS, HIGH);
+  :SPI.endTransaction();
+  :return bytes[2];
+  detach
+}
+
+@enduml

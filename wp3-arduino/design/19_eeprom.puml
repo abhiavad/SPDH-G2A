@@ -1,0 +1,81 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title The EEPROM functions that Lucho's code asks for
+
+
+' board/uno_eeprom.h
+partition "UnoEeprom::read()" {
+start
+  if (!inside(slot, offset, count)) then (yes)
+    :return false;
+    detach
+  endif
+  :address = start(slot) + offset;
+  while (i = 0; i < count; i++) is (yes)
+    :data[i] = EEPROM.read(address + i);
+  endwhile (no)
+  :return true;
+  detach
+}
+
+' board/uno_eeprom.h
+partition "UnoEeprom::write()" {
+start
+note right
+Reads every byte back
+end note
+  if (!inside(slot, offset, count)) then (yes)
+    :return false;
+    detach
+  endif
+  :address = start(slot) + offset;
+  while (i = 0; i < count; i++) is (yes)
+    :EEPROM.update(address + i, data[i]);
+    if (EEPROM.read(address + i) != data[i]) then (yes)
+      :return false;
+      detach
+    endif
+  endwhile (no)
+  :return true;
+  detach
+}
+
+' board/uno_eeprom.h
+partition "UnoEeprom::inside()" {
+start
+note right
+Is it inside the slot?
+end note
+  if (slot > COUNTER_SLOT_B) then (yes)
+    :return false;
+    detach
+  endif
+  :size = slot <= RECORD_SLOT_B ? RECORD_SIZE : COUNTER_SIZE;
+  :return offset <= size && count <= size - offset;
+  detach
+}
+
+' board/uno_eeprom.h
+partition "UnoEeprom::start()" {
+start
+note right
+First address of a slot
+end note
+  if (slot <= RECORD_SLOT_B) then (yes)
+    :return slot * (int)RECORD_SIZE;
+    detach
+  endif
+  :return 2 * (int)RECORD_SIZE + (slot - COUNTER_SLOT_A) * (int)COUNTER_SIZE;
+  detach
+}
+
+' board/uno_eeprom.h
+partition "UnoEeprom::prepare()" {
+start
+  :return slot <= COUNTER_SLOT_B;
+  detach
+}
+
+@enduml

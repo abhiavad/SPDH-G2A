@@ -1,0 +1,91 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title How a command is carried out
+
+
+' command_executor.cpp
+partition "CommandExecutor::execute()" {
+start
+  :result[0] = RESULT_SUCCESS;
+  if (command.type == TYPE_TEST_DATA) then (yes)
+    :return testData(command, result);
+    detach
+  endif
+  :p = command.payload;
+  :result[1] = p[0];
+  switch (p[0])
+  case (CMD_PING)
+    :return 2;
+    detach
+  case (CMD_GET_STATUS)
+    :return getStatus(result);
+    detach
+  case (CMD_SET_OUTPUT)
+    :return setOutput(p, result);
+    detach
+  case (CMD_GET_OUTPUT)
+    :return getOutput(p, result);
+    detach
+  case (CMD_GET_FAULT_COUNTERS)
+    :return getFaultCounters(result);
+    detach
+  case (default)
+    :return failed(RESULT_UNSUPPORTED, ERR_COMMAND, result);
+    detach
+  endswitch
+}
+
+' command_executor.cpp
+partition "CommandExecutor::getStatus()" {
+start
+note right
+The command that is being carried out
+is not counted as pending
+end note
+  :pending = store_.pendingRecords();
+  :r[2] = telemetry_.health();
+  :r[3] = telemetry_.flags();
+  :put16(&r[4], telemetry_.uptimeSeconds());
+  :put16(&r[6], pending > 0 ? pending - 1 : 0);
+  :return 8;
+  detach
+}
+
+' command_executor.cpp
+partition "CommandExecutor::setOutput()" {
+start
+  if (!output_.set(p[2])) then (yes)
+    :diagnostics_.error(ERR_EXECUTION);
+    :return failed(RESULT_EXEC_FAILED, ERR_EXECUTION, r);
+    detach
+  endif
+  :r[2] = p[1];
+  :r[3] = p[2];
+  :return 4;
+  detach
+}
+
+' board/output_pin.h
+partition "OutputPin::set()" {
+start
+  :digitalWrite(pin_, state == OUTPUT_ON ? HIGH : LOW);
+  :state_ = state;
+  :return true;
+  detach
+}
+
+' command_executor.cpp
+partition "CommandExecutor::begin()" {
+start
+note right
+After a restart
+end note
+  if (!output_.set(OUTPUT_AFTER_RESET)) then (yes)
+    :diagnostics_.error(ERR_EXECUTION);
+  endif
+stop
+}
+
+@enduml

@@ -60,6 +60,7 @@ partition "UnoNode::executeCommand()" {
 start
 note right
 First save the result, then announce it
+Next: 10_execute
 end note
   :work_ = WORK_NONE;
   :length = executor_.execute(command_, result);
@@ -76,7 +77,7 @@ stop
 partition "UnoNode::returnResult()" {
 start
 note right
-Next: 7_sender_states
+Next: 12_sender
 end note
   :send(makeReply(ID_TC_RESULT, msgId, result[0], lastSeq));
   if (sender_.sendingResult() && sender_.msgId() == msgId) then (yes)

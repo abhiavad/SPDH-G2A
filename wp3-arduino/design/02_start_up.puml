@@ -1,0 +1,94 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title What happens after power-on or a restart
+
+
+' wp3-arduino.ino
+partition "setup()" {
+start
+note right
+Next: 11_storage for storage.begin()
+end note
+  :startWatchdog();
+  :Serial.begin(USB_TEXT_BAUD);
+  :output.begin();
+  if (!can.begin()) then (yes)
+    :Serial.println(F("CAN start failed. Check P-01 to P-03 in wp3_config.h and the wiring."));
+    :stopHere();
+  endif
+  if (WP3_CAN_CHECK is on) then (yes)
+    if (!checkLoopback(chip, can)) then (yes)
+      :stopHere();
+    endif
+  else (no)
+    if (!storage.begin()) then (yes)
+      :Serial.println(F("Storage is damaged or not prepared. See \"On the Uno\" in README.md."));
+    endif
+    if (WP3_USB_TEST is on) then (yes)
+      :can.connect(node.faults(), eeprom);
+    endif
+    :node.begin(millis());
+  endif
+stop
+}
+
+' uno_node.cpp
+partition "UnoNode::begin()" {
+start
+note right
+Starts with a command that was
+saved before the restart
+end note
+  :nowMs_ = lastHeartbeatMs_ = lastHousekeepingMs_ = nowMs;
+  :queue_.begin(nowMs);
+  :telemetry_.begin(nowMs);
+  :executor_.begin();
+  :work_ = WORK_FETCH;
+stop
+}
+
+' wp3-arduino.ino
+partition "loop()" {
+start
+note right
+Next: 03_one_loop
+end note
+  :feedWatchdog();
+  if (WP3_CAN_CHECK is on) then (yes)
+    :printBusFrames(can);
+  else (no)
+    if (WP3_USB_TEST is on) then (yes)
+      :can.poll(millis());
+    else (no)
+      if (WP3_FAULT_INJECTION is on) then (yes)
+        if (Serial.available()) then (yes)
+          :node.faults().armByDigit((char)Serial.read());
+        endif
+      endif
+    endif
+    :start = millis();
+    :node.poll(start);
+    if (WP3_USB_TEST is on) then (yes)
+      :can.loopTook(millis() - start);
+    endif
+  endif
+stop
+}
+
+' wp3-arduino.ino
+partition "stopHere()" {
+start
+note right
+Nothing more is done until
+somebody presses reset
+end note
+  while (1) is (yes)
+    :feedWatchdog();
+    :delay(10);
+  endwhile (no)
+stop
+}
+
+@enduml

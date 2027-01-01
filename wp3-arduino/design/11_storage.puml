@@ -1,0 +1,109 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title The connection to Lucho's storage code
+
+
+' wp4_store.cpp
+partition "Wp4Store::begin()" {
+start
+note right
+fdir_ is Lucho's code.
+The loop looks for the saved ID
+end note
+  :action = fdir_.recover();
+  :fdir_.recordReset();
+  :msgId_ = MSG_ID_NONE;
+  :lastSeq_ = 0;
+  :pending_ = false;
+  if (action == ACTION_STOP) then (yes)
+    :return false;
+    detach
+  endif
+  if (action == ACTION_WAIT) then (yes)
+    :return true;
+    detach
+  endif
+  while (id < MSG_ID_NONE && fdir_.getResult(id, result, length) == ERR_UNKNOWN_ID) is (yes)
+    :id++;
+  endwhile (no)
+  :msgId_ = id;
+  if (readSaved() != ERR_NONE) then (yes)
+    :return false;
+    detach
+  endif
+  :pending_ = action == ACTION_START || action == ACTION_RUN_AGAIN;
+  :return true;
+  detach
+}
+
+' wp4_store.cpp
+partition "Wp4Store::offer()" {
+start
+  :answer = fdir_.accept(msgId, type, payload, length);
+  if (answer.ack && answer.code == REPLY_NEW) then (yes)
+    :msgId_ = msgId;
+    :lastSeq_ = lastSegment(length);
+    :pending_ = true;
+  endif
+  :return answer;
+  detach
+}
+
+' wp4_store.cpp
+partition "Wp4Store::takePending()" {
+start
+note right
+Mark it as started before it is executed
+end note
+  if (!pending_) then (yes)
+    :return NOTHING;
+    detach
+  endif
+  if (load(command) != ERR_NONE) then (yes)
+    :return FAULT;
+    detach
+  endif
+  if (markStarted() != ERR_NONE) then (yes)
+    :return FAULT;
+    detach
+  endif
+  :pending_ = false;
+  :return READY;
+  detach
+}
+
+' wp4_store.cpp
+partition "Wp4Store::load()" {
+start
+  :error = fdir_.retrieve(msgId_, command);
+  if (error == ERR_NONE) then (yes)
+    :lastSeq_ = lastSegment(command.payloadLength);
+  endif
+  :return error;
+  detach
+}
+
+' wp4_store.cpp
+partition "Wp4Store::saveResult()" {
+start
+  :return fdir_.complete(msgId, result, length) == ERR_NONE;
+  detach
+}
+
+' wp4_store.cpp
+partition "Wp4Store::pendingRecords()" {
+start
+  :return fdir_.getResult(msgId_, result, length) == ERR_BUSY ? 1 : 0;
+  detach
+}
+
+' wp4_store.cpp
+partition "Wp4Store::damaged()" {
+start
+  :return fdir_.getResult(MSG_ID_NONE, result, length) == ERR_STORAGE;
+  detach
+}
+
+@enduml

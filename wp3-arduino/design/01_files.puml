@@ -13,6 +13,7 @@ package "WP3, Abhi" {
   class "wp3-arduino.ino" as sketch {
     loop()
     setup()
+    stopHere()
   }
 }
 package "WP3, Abhi: program/" {

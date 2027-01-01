@@ -33,9 +33,9 @@ stop
 partition "UnoNode::receiveFrames()" {
 start
 note right
-Next: 3_received_frame
+Next: 04_received_frame
 end note
-  while (i < MAX_RX_PER_LOOP) is (yes)
+  while (i = 0; i < MAX_RX_PER_LOOP; i++) is (yes)
     if (work_ != WORK_NONE || queue_.space() < MIN_FREE_PLACES) then (yes)
       break
     endif
@@ -53,7 +53,7 @@ start
   if (queue_.space() >= MIN_FREE_PLACES) then (yes)
     :replies.count = 0;
     :receiver_.checkTimeout(nowMs_, replies);
-    while (i < replies.count) is (yes)
+    while (i = 0; i < replies.count; i++) is (yes)
       :send(replies.frame[i]);
     endwhile (no)
   endif
@@ -80,11 +80,19 @@ stop
 }
 
 ' uno_node.cpp
+partition "UnoNode::startHousekeeping()" {
+start
+  :telemetry_.housekeeping(record);
+  :sender_.start(TYPE_TM, MSG_ID_HOUSEKEEPING, record, sizeof(record));
+stop
+}
+
+' uno_node.cpp
 partition "UnoNode::doWork()" {
 start
 note right
 One storage step per loop
-Next: 6_command_to_result
+Next: 09_command_to_result
 end note
   switch (work_)
   case (WORK_OFFER)

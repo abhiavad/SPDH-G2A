@@ -14,7 +14,7 @@ The Uno receives telecommands from the STM32 over CAN, repairs or refuses damage
 
 ## Status
 
-- **Tested:** on a computer, on a simulated Uno processor and, up to version 0.9, on a real Uno R3 over USB. Since then the folders changed, and that version has not run on the real Uno yet.
+- **Tested:** on a computer, on a simulated Uno processor and on a real Uno R3 over USB. The program has not changed since that test (v1.0).
 - **Not tested yet:** everything on a real CAN bus. The CAN module is not there yet (P-02).
 - **Not final:** Lucho's WP4 code is a draft, and the open points below need a decision.
 
@@ -101,13 +101,16 @@ The diagrams in `design/` are the pseudocode of the program. They use the names 
 
 | Diagram | Compared automatically | A person must compare |
 | --- | --- | --- |
-| `1_files` | Files, public functions, who includes whom | Owner and colour of each group |
-| `2_one_loop`, `3_received_frame`, `4_message_checks`, `6_command_to_result` | Every step, condition, loop and `return` of the drawn functions, word for word and in order | Notes |
-| `5_receiver_states`, `7_sender_states` | The states, and which function changes to which state | Where an arrow starts, and the words after the function name |
+| `01_files` | Files, public functions, who includes whom | Owner and colour of each group |
+| `08_receiver_states`, `14_sender_states` | The states, and which function changes to which state | Where an arrow starts, and the words after the function name |
+| All others | Every step, condition, loop and `return` of the drawn functions, word for word and in order | Notes |
 
-The check shows that diagram and code say the same. It does not show that either is right; the tests do that. Functions that are not drawn are not compared. In the steps, `icd::`, `cfg::`, types, and variables without a value or with 0 are left out.
+- **Every function in `program/`, `board/` and the main sketch that has a condition, a comparison or a loop must be drawn.** The check fails and names it if it is not.
+- **Not compared:** the content of the other functions, which only fill in bytes, pass something on or set start values. `--show undrawn` lists them. The tests cover them.
+- In the steps, `icd::`, `cfg::`, types, and variables without a value or with 0 are left out.
+- The check shows that diagram and code say the same. It does not show that either is right; the tests do that.
 
-**Making the pictures** needs Java and `plantuml.jar` from https://github.com/plantuml/plantuml/releases. Run `java -jar plantuml.jar design` in this folder; the pictures appear in `design/` and are not committed. This works without an internet connection. The website plantuml.com also draws them, but then the diagram is sent to an outside server.
+**Making the pictures** needs Java and `plantuml.jar` from https://github.com/plantuml/plantuml/releases. Run `java -jar plantuml.jar design` in this folder; the pictures appear in `design/` and are not committed. PlantUML cuts off a PNG at 4,096 pixels; a longer diagram needs `-tsvg` or a split. This works without an internet connection. The website plantuml.com also draws them, but then the diagram is sent to an outside server.
 
 ### Taking updates from the team
 
@@ -180,7 +183,7 @@ Needs `g++` and Python. Run `sh tests/run_tests.sh`, on Windows in Git Bash. Wit
 
 | Test | Expected | What it checks |
 | --- | --- | --- |
-| `check_diagrams.py` | 7 diagrams, 0 differences | The diagrams in `design/` against the code |
+| `check_diagrams.py` | 19 diagrams, 0 differences | The diagrams in `design/` against the code |
 | `check_with_simon.py` | 42 checks, 0 problems | The ICD values, and the answer to each command, against Simon's code |
 | `test_codec` | 67792 checks, 0 different | Jos's code against Simon's, for every codeword with one and two wrong bits |
 | Lucho's own tests | 85837 checks, 0 wrong | His storage code |
@@ -208,15 +211,15 @@ Built with Arduino CLI and AVR core 1.8.6. In simavr 1.6, a simulated ATmega328P
 
 | Letter | What it does | Result on the real Uno R3, 1 January 2027 |
 | --- | --- | --- |
-| `c` | Checks Hamming and CRC-16 | 7 of 7 (v0.7) |
-| `s` | Shows the state of the storage | - |
+| `c` | Checks Hamming and CRC-16 | 7 of 7 (v1.0) |
+| `s` | Shows the state of the storage | Ready (v1.0) |
 | `p` | Prepares the storage. **Erases EEPROM addresses 0 to 287** | Done (v0.7) |
 | `t` | Measures the save times, then restarts. **Writes to the storage** | Passed: 473, 378 and 30 ms (v0.7) |
-| `a` | Runs the whole program through 21 tests. A small stand-in on the same Uno plays the STM32 | 21 of 21, longest loop 395 ms (v0.9) |
-| `w`, `x` | Lets the program hang, before or after a command has started | The watchdog restarted the board and the saved command was finished, both times (v0.9) |
+| `a` | Runs the whole program through 21 tests. A small stand-in on the same Uno plays the STM32 | 21 of 21, longest loop 395 ms (v1.0) |
+| `w`, `x` | Lets the program hang, before or after a command has started | The watchdog restarted the board and the saved command was finished, both times (v1.0) |
 | `v` | Shows every frame, or stops showing them | - |
 
-In v0.7 and v0.9 letters `c`, `s`, `p` and `t` were separate sketches with the same checks.
+In v0.7, `p` and `t` were in a separate sketch with the same checks. They have not run on the real Uno since.
 
 These tests cover the page "Integration and verification" in part. No V-test is passed by them alone, because the test plan asks for the real links.
 
@@ -253,6 +256,7 @@ Not done yet. Wiring for a loose MCP2515 module with TJA1050. Source: DomoticX; 
 
 ## Versions
 
+- **1.2:** every function that decides something is drawn, and the check names any that is not. Result of the USB tests with v1.0 added. No change in the program.
 - **1.1:** diagrams in `design/`, and a script that compares them with the code. No change in the program.
 - **1.0:** one folder per person and per job. The three separate test sketches became part of the main sketch (`WP3_BUILD`), so nothing is copied twice. Values, counters and record types that Lucho's code already has are taken from it. Simon's code is read from `gs/`. CAN starts before the storage. No change in what goes over the bus.
 - **0.9:** documents rewritten for the reader of this repository. No change in the program.

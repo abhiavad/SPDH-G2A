@@ -1,0 +1,114 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title Health, flags and counters
+
+
+' telemetry.cpp
+partition "Telemetry::health()" {
+start
+  if (store_.damaged()) then (yes)
+    :return HEALTH_ERROR;
+    detach
+  endif
+  if (can_.hasError() || peerMissing_) then (yes)
+    :return HEALTH_DEGRADED;
+    detach
+  endif
+  :return HEALTH_HEALTHY;
+  detach
+}
+
+' telemetry.cpp
+partition "Telemetry::flags()" {
+start
+  :value = FLAG_READY;
+  if (receiver_.receiving()) then (yes)
+    :value |= FLAG_RECEIVING;
+  endif
+  if (can_.hasError()) then (yes)
+    :value |= FLAG_CAN_ERROR;
+  endif
+  if (store_.counters().resets > 0) then (yes)
+    :value |= FLAG_PREVIOUS_RESET;
+  endif
+  :return value;
+  detach
+}
+
+' telemetry.cpp
+partition "Telemetry::checkPeer()" {
+start
+note right
+Is the STM32 silent?
+end note
+  if (peerMissing_ || nowMs_ - lastPeerMs_ < PEER_HEARTBEAT_MS) then (yes)
+    :return;
+    detach
+  endif
+  :peerMissing_ = true;
+  :diagnostics_.error(ERR_HEARTBEAT);
+stop
+}
+
+' telemetry.cpp
+partition "Telemetry::onPeerHeartbeat()" {
+start
+note right
+It is back
+end note
+  :lastPeerMs_ = nowMs_;
+  :peerMissing_ = false;
+stop
+}
+
+' diagnostics.h
+partition "Diagnostics::error()" {
+start
+note right
+Every error passes here
+end note
+  :lastError = code;
+  if (code == ERR_CRC) then (yes)
+    :add(crcErrors);
+  endif
+  if (countsAsFaulty(code)) then (yes)
+    :add(counters.faultyMessages);
+  endif
+stop
+}
+
+' diagnostics.h
+partition "Diagnostics::countsAsFaulty()" {
+start
+  switch (code)
+  case (ERR_CRC, ERR_HAMMING, ERR_SEQUENCE, ERR_LENGTH, ERR_VERSION, ERR_FLAGS, ERR_COMMAND, ERR_CHARACTER, ERR_PARAMETER)
+    :return true;
+    detach
+  case (default)
+    :return false;
+    detach
+  endswitch
+}
+
+' diagnostics.h
+partition "Diagnostics::add()" {
+start
+note right
+Stops at the largest number
+end note
+  if (counter != 0xFFFFFFFFUL) then (yes)
+    :counter++;
+  endif
+stop
+}
+
+' diagnostics.h
+partition "Diagnostics::toByte()" {
+start
+  :return counter > 255 ? 255 : (uint8_t)counter;
+  detach
+}
+
+@enduml

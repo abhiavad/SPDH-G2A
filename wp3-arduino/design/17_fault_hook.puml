@@ -1,0 +1,100 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title Faults that are made on purpose
+
+
+' fault_hook.cpp
+partition "FaultHook::armByDigit()" {
+start
+note right
+A person types a digit
+end note
+  switch (digit)
+  case ('1')
+    :arm(FAULT_FLIP_BITS, 0, 0, 0x0001, 1);
+    :return true;
+    detach
+  case ('2')
+    :arm(FAULT_FLIP_BITS, 0, 0, 0x0003, 1);
+    :return true;
+    detach
+  case ('3')
+    :arm(FAULT_MESSAGE_CRC, 0, 0, 0x0001, 1);
+    :return true;
+    detach
+  case ('4')
+    :arm(FAULT_LOSE_SEGMENT, 0, 0, 0, 1);
+    :return true;
+    detach
+  case ('5')
+    :arm(FAULT_LOSE_ACK, 0, 0, 0, 1);
+    :return true;
+    detach
+  case ('6')
+    :arm(FAULT_LOSE_ACK_STORED, 0, 0, 0, 1);
+    :return true;
+    detach
+  case (default)
+    :return false;
+    detach
+  endswitch
+}
+
+' fault_hook.cpp
+partition "FaultHook::onReceive()" {
+start
+note right
+false = the frame is lost
+end note
+  if (frame.id == ID_TC_START && frame.dlc == START_SIZE && kind_ == FAULT_MESSAGE_CRC) then (yes)
+    if (use()) then (yes)
+      :flip(&frame.data[START_CRC], mask_);
+    endif
+  endif
+  if (frame.id == ID_TC_DATA && frame.dlc >= DATA_HEADER && frame.data[1] == seq_) then (yes)
+    if (kind_ == FAULT_LOSE_SEGMENT && use()) then (yes)
+      :return false;
+      detach
+    endif
+    :at = (uint8_t)(DATA_HEADER + CODEWORD_SIZE * word_);
+    if (kind_ == FAULT_FLIP_BITS && at + 1 < frame.dlc && use()) then (yes)
+      :flip(&frame.data[at], mask_);
+    endif
+  endif
+  :return true;
+  detach
+}
+
+' fault_hook.cpp
+partition "FaultHook::onSend()" {
+start
+note right
+false = the frame is not sent
+end note
+  if (kind_ == FAULT_LOSE_ACK && frame.id == ID_ACK && frame.data[1] == seq_ && use()) then (yes)
+    :return false;
+    detach
+  endif
+  if (kind_ == FAULT_LOSE_ACK_STORED && frame.id == ID_ACK_STORED && use()) then (yes)
+    :return false;
+    detach
+  endif
+  :return true;
+  detach
+}
+
+' fault_hook.cpp
+partition "FaultHook::use()" {
+start
+  if (remaining_ == 0) then (yes)
+    :return false;
+    detach
+  endif
+  :remaining_--;
+  :return true;
+  detach
+}
+
+@enduml

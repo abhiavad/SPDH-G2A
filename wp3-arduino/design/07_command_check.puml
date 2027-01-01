@@ -1,0 +1,72 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title Is this command allowed?
+
+
+' command_check.cpp
+partition "checkCommand()" {
+start
+note right
+First the length, then the values
+end note
+  if (length == 0 || length > MAX_PAYLOAD) then (yes)
+    :return ERR_LENGTH;
+    detach
+  endif
+  if (type == TYPE_TEST_DATA) then (yes)
+    :return checkText(payload, length);
+    detach
+  endif
+  switch (payload[0])
+  case (CMD_PING, CMD_GET_STATUS, CMD_GET_FAULT_COUNTERS)
+    :expected = 1;
+  case (CMD_GET_OUTPUT)
+    :expected = 2;
+  case (CMD_SET_OUTPUT)
+    :expected = 3;
+  case (default)
+    :return ERR_COMMAND;
+    detach
+  endswitch
+  if (length != expected) then (yes)
+    :return ERR_LENGTH;
+    detach
+  endif
+  if (expected >= 2 && payload[1] != OUTPUT_ID) then (yes)
+    :return ERR_PARAMETER;
+    detach
+  endif
+  if (expected == 3 && payload[2] > OUTPUT_ON) then (yes)
+    :return ERR_PARAMETER;
+    detach
+  endif
+  :return ERR_NONE;
+  detach
+}
+
+' command_check.cpp
+partition "checkText()" {
+start
+note right
+For TEST_DATA
+end note
+  while (i = 0; i < length; i++) is (yes)
+    if (!isAllowedCharacter(text[i])) then (yes)
+      :return ERR_CHARACTER;
+      detach
+    endif
+  endwhile (no)
+  :return ERR_NONE;
+  detach
+}
+
+' command_check.cpp
+partition "isAllowedCharacter()" {
+start
+  :return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+  detach
+}
+
+@enduml

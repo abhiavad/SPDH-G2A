@@ -1,0 +1,67 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title Frames that wait for the CAN chip
+
+
+' uno_node.cpp
+partition "UnoNode::send()" {
+start
+note right
+The only way out for a frame
+end note
+  if (WP3_FAULT_INJECTION is on) then (yes)
+    if (!faults_.onSend(frame)) then (yes)
+      :return;
+      detach
+    endif
+  endif
+  :queue_.add(frame);
+stop
+}
+
+' send_queue.cpp
+partition "SendQueue::add()" {
+start
+  if (count_ < TX_QUEUE_SIZE) then (yes)
+    :frames_[count_++] = frame;
+  endif
+stop
+}
+
+' send_queue.cpp
+partition "SendQueue::flush()" {
+start
+note right
+Frames that are stuck for too long are dropped
+end note
+  while (sent < count_ && can_.send(frames_[sent])) is (yes)
+    :sent++;
+  endwhile (no)
+  if (sent > 0 || count_ == 0) then (yes)
+    :lastSentMs_ = nowMs;
+  endif
+  if (sent < count_ && nowMs - lastSentMs_ >= SEGMENT_ACK_MS) then (yes)
+    :count_ = 0;
+    :lastSentMs_ = nowMs;
+    :return;
+    detach
+  endif
+  if (sent == 0) then (yes)
+    :return;
+    detach
+  endif
+  :count_ = (uint8_t)(count_ - sent);
+  :memmove(frames_, frames_ + sent, count_ * sizeof(CanFrame));
+stop
+}
+
+' send_queue.h
+partition "SendQueue::empty()" {
+start
+  :return count_ == 0;
+  detach
+}
+
+@enduml

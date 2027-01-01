@@ -1,0 +1,111 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title How a result is sent, and sent again
+
+
+' tm_sender.cpp
+partition "TmSender::start()" {
+start
+  if (length == 0 || length > sizeof(payload_)) then (yes)
+    :return;
+    detach
+  endif
+  :type_ = type;
+  :msgId_ = msgId;
+  :length_ = length;
+  :memcpy(payload_, payload, length);
+  :crc_ = messageCrc(type, msgId, payload_, length);
+  :seq_ = SEQ_START;
+  :segmentAttempts_ = 0;
+  :messageAttempts_ = 1;
+  :state_ = SEND;
+stop
+}
+
+' tm_sender.cpp
+partition "TmSender::poll()" {
+start
+note right
+Gives the next frame to send
+Next: 13_sender_answers
+end note
+  if (timerRestart_) then (yes)
+    :timerRestart_ = false;
+    :timerMs_ = nowMs;
+  endif
+  if (state_ == WAIT_SEGMENT && nowMs - timerMs_ >= SEGMENT_ACK_MS) then (yes)
+    :retrySegment();
+  endif
+  if ((state_ == WAIT_MESSAGE || state_ == HOLD) && nowMs - timerMs_ >= MESSAGE_ACK_MS) then (yes)
+    :retryMessage();
+  endif
+  if (state_ != SEND) then (yes)
+    :return false;
+    detach
+  endif
+  if (seq_ == SEQ_START) then (yes)
+    :flags = (type_ == TYPE_DONE) ? FLAGS_COMMAND : FLAGS_DATA;
+    :frame = makeStart(ID_TM_START, flags, msgId_, length_, crc_);
+  else (no)
+    :frame = makeData(ID_TM_DATA, msgId_, seq_, payload_, length_);
+  endif
+  if (segmentAttempts_ > 0 || messageAttempts_ > 1) then (yes)
+    :Diagnostics::add(diagnostics_.counters.resends);
+  endif
+  :segmentAttempts_++;
+  :state_ = WAIT_SEGMENT;
+  :timerMs_ = nowMs;
+  :return true;
+  detach
+}
+
+' tm_sender.cpp
+partition "TmSender::retrySegment()" {
+start
+  if (segmentAttempts_ >= MAX_ATTEMPTS) then (yes)
+    :return giveUp();
+    detach
+  endif
+  :state_ = SEND;
+stop
+}
+
+' tm_sender.cpp
+partition "TmSender::retryMessage()" {
+start
+  if (messageAttempts_ >= MAX_ATTEMPTS) then (yes)
+    :return giveUp();
+    detach
+  endif
+  :messageAttempts_++;
+  :seq_ = SEQ_START;
+  :segmentAttempts_ = 0;
+  :state_ = SEND;
+stop
+}
+
+' tm_sender.cpp
+partition "TmSender::giveUp()" {
+start
+  :diagnostics_.error(ERR_LINK_TIMEOUT);
+  :state_ = IDLE;
+stop
+}
+
+' tm_sender.h
+partition "TmSender::sendingResult()" {
+start
+  :return active() && type_ == TYPE_DONE;
+  detach
+}
+
+' tm_sender.h
+partition "TmSender::active()" {
+start
+  :return state_ != IDLE;
+  detach
+}
+
+@enduml

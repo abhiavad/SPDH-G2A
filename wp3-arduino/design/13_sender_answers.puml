@@ -1,0 +1,94 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title What the sender does with TM_ACK and TM_NACK
+
+
+' tm_sender.cpp
+partition "TmSender::onAck()" {
+start
+  if (!active() || frame.dlc != REPLY_SIZE || frame.data[0] != msgId_) then (yes)
+    :return;
+    detach
+  endif
+  :seq = frame.data[1];
+  :last = lastSegment(length_);
+  if (seq == SEQ_MESSAGE) then (yes)
+    if (state_ == WAIT_MESSAGE || (state_ == WAIT_SEGMENT && seq_ == last)) then (yes)
+      :state_ = IDLE;
+    endif
+    :return;
+    detach
+  endif
+  if (state_ != WAIT_SEGMENT || seq != seq_) then (yes)
+    :return;
+    detach
+  endif
+  if (seq_ == last) then (yes)
+    :moveTo(WAIT_MESSAGE);
+    :return;
+    detach
+  endif
+  :seq_ = (seq_ == SEQ_START) ? 0 : (uint8_t)(seq_ + 1);
+  :segmentAttempts_ = 0;
+  :state_ = SEND;
+stop
+}
+
+' tm_sender.cpp
+partition "TmSender::onNack()" {
+start
+note right
+Most errors: send again.
+Busy or full: wait. Others: stop
+end note
+  if (!active() || state_ == SEND || frame.dlc != REPLY_SIZE || frame.data[0] != msgId_) then (yes)
+    :return;
+    detach
+  endif
+  :seq = frame.data[1];
+  :error = frame.data[2];
+  switch (error)
+  case (ERR_CRC, ERR_HAMMING, ERR_SEQUENCE, ERR_MESSAGE_TIMEOUT, ERR_LINK_TIMEOUT)
+    :(nothing);
+  case (ERR_BUSY, ERR_STORAGE_FULL)
+    :moveTo(HOLD);
+    :return;
+    detach
+  case (default)
+    :diagnostics_.error(error);
+    :state_ = IDLE;
+    :return;
+    detach
+  endswitch
+  if (state_ == HOLD) then (yes)
+    :return;
+    detach
+  endif
+  if (seq == SEQ_START && seq_ == SEQ_START && state_ == WAIT_SEGMENT) then (yes)
+    :retrySegment();
+  else (no)
+    if (seq == SEQ_START || seq == SEQ_MESSAGE) then (yes)
+      :retryMessage();
+    else (no)
+      if (state_ == WAIT_SEGMENT && seq == seq_) then (yes)
+        :retrySegment();
+      endif
+    endif
+  endif
+stop
+}
+
+' tm_sender.h
+partition "TmSender::moveTo()" {
+start
+note right
+The waiting time starts again
+end note
+  :state_ = state;
+  :timerRestart_ = true;
+stop
+}
+
+@enduml

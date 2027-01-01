@@ -2,61 +2,8 @@
 ' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
-title How a message is checked and rebuilt
+title TC_DATA: the pieces of a message, until it is complete
 
-
-' tc_receiver.cpp
-partition "TcReceiver::onStart()" {
-start
-note right
-TC_START announces a message
-end note
-  if (frame.dlc < DATA_HEADER) then (yes)
-    :return;
-    detach
-  endif
-  :d = frame.data;
-  :msgId = d[START_MSG_ID];
-  if (msgId == MSG_ID_HOUSEKEEPING) then (yes)
-    :return;
-    detach
-  endif
-  if (frame.dlc != START_SIZE) then (yes)
-    :return nack(msgId, SEQ_START, ERR_LENGTH, replies);
-    detach
-  endif
-  if (d[START_VERSION] != VERSION) then (yes)
-    :return nack(msgId, SEQ_START, ERR_VERSION, replies);
-    detach
-  endif
-  if (d[START_FLAGS] != FLAGS_COMMAND && d[START_FLAGS] != FLAGS_DATA) then (yes)
-    :return nack(msgId, SEQ_START, ERR_FLAGS, replies);
-    detach
-  endif
-  :length = d[START_LENGTH_LOW];
-  if (d[START_LENGTH_HIGH] != 0 || length == 0 || length > MAX_PAYLOAD || d[START_TOTAL_FRAMES] != frameCount(length)) then (yes)
-    :return nack(msgId, SEQ_START, ERR_LENGTH, replies);
-    detach
-  endif
-  if (state_ == RECEIVING) then (yes)
-    if (memcmp(start_, d, START_SIZE) != 0) then (yes)
-      :return nack(msgId, SEQ_START, ERR_BUSY, replies);
-      detach
-    endif
-    if (nextSeq_ == 0) then (yes)
-      :replies.add(makeReply(ID_ACK, msgId, SEQ_START, REPLY_DUPLICATE));
-      :return;
-      detach
-    endif
-  endif
-  :memcpy(start_, d, START_SIZE);
-  :type_ = (d[START_FLAGS] == FLAGS_COMMAND) ? TYPE_TC : TYPE_TEST_DATA;
-  :nextSeq_ = 0;
-  :lastNewDataMs_ = nowMs;
-  :state_ = RECEIVING;
-  :replies.add(makeReply(ID_ACK, msgId, SEQ_START, REPLY_NEW));
-stop
-}
 
 ' tc_receiver.cpp
 partition "TcReceiver::onData()" {
@@ -126,11 +73,34 @@ end note
   detach
 }
 
+' can_frame.cpp
+partition "readData()" {
+start
+note right
+Jos's Hamming code
+end note
+  :count = (uint8_t)((frame.dlc - DATA_HEADER) / CODEWORD_SIZE);
+  :return codec::hamming_decode_buf(&frame.data[DATA_HEADER], count, bytes, corrected) != codec::HammingStatus::UNCORRECTABLE;
+  detach
+}
+
+' can_frame.cpp
+partition "bytesInSegment()" {
+start
+note right
+Only the last segment can be shorter
+end note
+  :left = (uint8_t)(length - seq * BYTES_PER_FRAME);
+  :return left < BYTES_PER_FRAME ? left : BYTES_PER_FRAME;
+  detach
+}
+
 ' tc_receiver.cpp
 partition "TcReceiver::finish()" {
 start
 note right
 After the last segment
+Next: 07_command_check
 end note
   :crcField = &start_[START_CRC];
   :sentCrc = ((uint16_t)crcField[0] << 8) | crcField[1];

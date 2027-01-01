@@ -8,6 +8,7 @@ Usage, in the folder wp3-arduino. Needs only Python:
   python tools/check_diagrams.py --show UnoNode::poll   print how the code of one function is drawn
   python tools/check_diagrams.py --show TcReceiver      print the state changes of one class
   python tools/check_diagrams.py --show modules         print the files, functions and includes
+  python tools/check_diagrams.py --show undrawn         print the functions that no diagram shows step by step
 
 Responsibilities
   - read the lines of a diagram that have a counterpart in the code, and say where the two differ
@@ -19,6 +20,7 @@ What is compared stands in each diagram, in a line that starts with "' check:"
   modules          files of program/ and board/, their public functions, and who includes whom
   states <class>   the states, and which function changes to which state
   flow             every step, condition, loop and return of each drawn function, in order
+A function of program/, board/ or the sketch that has a condition, a comparison or a loop must be drawn.
 """
 import glob
 import os
@@ -30,6 +32,7 @@ WP3 = os.path.join(ROOT, "src", "wp3_abhi")
 # Everybody includes these two, so arrows to them would say nothing.
 NO_ARROWS_TO = ("icd", "wp3_config")
 SKETCH = "sketch"
+SKETCH_FILE = os.path.join(ROOT, "wp3-arduino.ino")
 
 
 def read(path):
@@ -54,10 +57,16 @@ def without_comments(text):
     return re.sub(r"//[^\n]*", "", text)
 
 
+def without_literals(text):
+    """The same length, but with the content of strings and characters blanked."""
+    return re.sub(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'', lambda m: "_" * len(m.group(0)), text)
+
+
 def closing(text, start):
     """Position of the bracket that closes the one at `start`."""
     pairs = {"(": ")", "{": "}", "[": "]"}
     opening, end, depth = text[start], pairs[text[start]], 0
+    text = without_literals(text)
     for i in range(start, len(text)):
         depth += (text[i] == opening) - (text[i] == end)
         if depth == 0:
@@ -68,13 +77,15 @@ def closing(text, start):
 def function_bodies():
     """{"Class::name" or "name": [body, ...]} for all functions of the program."""
     found = {}
-    for path in code_files():
+    for path in code_files() + [SKETCH_FILE]:
         text = without_comments(read(path))
         for m in re.finditer(r"^(?:[A-Za-z][\w:<>&* ]*[ &*])?((?:\w+::)?\w+)\(", text, re.M):
             add_body(found, m.group(1), text, m.end() - 1)
         for m in re.finditer(r"\b(?:class|struct) (\w+)[^;{]*\{", text):
             inside = text[m.end():closing(text, m.end() - 1)]
             for f in re.finditer(r"\b(\w+)\(", inside):
+                if re.search(r",\s*$|\)\s*:\s*$", inside[:f.start()]):
+                    continue  # a member in the start list of a constructor
                 if inside[:f.start()].count("{") == inside[:f.start()].count("}"):
                     add_body(found, m.group(1) + "::" + f.group(1), inside, f.end() - 1)
     return found
@@ -92,7 +103,7 @@ def words(text):
     """One statement as it is drawn: no types, and no icd:: or cfg::."""
     text = re.sub(r"\s+", " ", text).strip().rstrip(";")
     text = re.sub(r"\b(?:icd|cfg)::", "", text)
-    return re.sub(r"^(?:const )?\w[\w:]*[&*]? [&*]?(\w+(?:\[\])?) = ", r"\1 = ", text)
+    return re.sub(r"^(?:const )?(?:unsigned )?\w[\w:]*[&*]? [&*]?(\w+(?:\[[^\]]*\])?) = ", r"\1 = ", text)
 
 
 # A declaration that gives no value, or only zero, is not a step.
@@ -101,14 +112,23 @@ NO_STEP = re.compile(r"^(?:const )?\w[\w:]* \w+(?:\[[^\]]*\])?(?: = 0)?$")
 
 def flow(body):
     """The steps of a function body, as a list of (kind, text)."""
-    out = []
+    out, extra = [], []
     body = body.strip()
     while body:
-        pre = re.match(r"#(if|endif|else)\b([^\n]*)\n?", body)
+        pre = re.match(r"#(if|endif|else|elif)\b([^\n]*)\n?", body)
         m = re.match(r"(if|while|for|switch) ?\(", body)
         if pre:
-            out.append({"if": ("if", words(pre.group(2)) + " is on"), "else": ("else", ""),
-                        "endif": ("endif", "")}[pre.group(1)])
+            kind = pre.group(1)
+            if kind in ("else", "elif"):
+                out.append(("else", ""))
+            if kind in ("if", "elif"):
+                out.append(("if", words(pre.group(2)) + " is on"))
+            if kind == "if":
+                extra.append(1)
+            elif kind == "elif":
+                extra[-1] += 1  # an if inside the else: both end at the same #endif
+            elif kind == "endif":
+                out += [("endif", "")] * extra.pop()
             body = body[pre.end():].strip()
         elif m:
             end = closing(body, m.end() - 1)
@@ -123,8 +143,7 @@ def flow(body):
             elif m.group(1) == "switch":
                 out += [("switch", words(head))] + cases(inner) + [("endswitch", "")]
             else:
-                condition = head.split(";")[1] if m.group(1) == "for" else head
-                out += [("while", words(condition))] + flow(inner) + [("endwhile", "")]
+                out += [("while", words(head))] + flow(inner) + [("endwhile", "")]
         else:
             statement, body = next_statement(body)
             statement = re.sub(r"\s+", " ", statement).strip().rstrip(";")
@@ -149,17 +168,20 @@ def next_statement(text):
         if re.match(r"else\b", rest):
             _, rest = next_statement(rest[4:].strip())
         return text[:len(text) - len(rest)], rest
-    i = 0
-    while text[i] != ";":
-        i = closing(text, i) + 1 if text[i] in "({[" else i + 1
+    i, plain = 0, without_literals(text)
+    while plain[i] != ";":
+        i = closing(text, i) + 1 if plain[i] in "({[" else i + 1
     return text[:i + 1], text[i + 1:].strip()
 
 
 def cases(text):
-    parts = re.split(r"((?:\b(?:case [\w:]+|default):\s*)+)", text)
+    label = r"case ([\w:]+|'.'):|(default):"
+    parts = re.split(r"((?:\b(?:case (?:[\w:]+|'.')|default):\s*)+)", text)
     out = []
+    if parts[0].strip() or any("case " in p for p in parts[2::2]):
+        raise ValueError("this switch cannot be read: " + text.strip()[:60])
     for labels, inner in zip(parts[1::2], parts[2::2]):
-        names = [words(n) for n in re.findall(r"case ([\w:]+):|(default):", labels) for n in n if n]
+        names = [words(n) for n in re.findall(label, labels) for n in n if n]
         steps = flow(inner)
         if steps and steps[-1] == ("break", ""):
             steps.pop()
@@ -199,8 +221,8 @@ def module_list():
         functions.setdefault(stem(path), set())
         if path.endswith(".h"):
             functions[stem(path)] |= public_functions(text)
-    sketch = without_comments(read(os.path.join(ROOT, "wp3-arduino.ino")))
-    functions[SKETCH] = {"setup", "loop"}
+    sketch = without_comments(read(SKETCH_FILE))
+    functions[SKETCH] = set(re.findall(r"^\w+ (\w+)\([^;]*?\) \{", sketch, re.M))
     for other in re.findall(r'#include "src/wp3_abhi/(?:program|board)/([^"]+)"', sketch):
         arrows.add((SKETCH, stem(other)))
     arrows = {(a, b) for a, b in arrows if a != b and b not in NO_ARROWS_TO}
@@ -255,6 +277,7 @@ def diagram_lines(text):
     return out
 
 
+NOTHING = ":(nothing);"  # an empty case. Without a box its label would cover the line next to it
 FLOW_LINES = (
     (r"if \((.*)\) then \(yes\)", "if"), (r"else \(no\)", "else"), (r"endif", "endif"),
     (r"while \((.*)\) is \(yes\)", "while"), (r"endwhile \(no\)", "endwhile"),
@@ -270,6 +293,8 @@ def drawn_flows(text):
         m = re.match(r'partition "([\w:]+)\(\)"', line)
         if m:
             current = found.setdefault(m.group(1), [])
+            continue
+        if line == NOTHING:
             continue
         for pattern, kind in FLOW_LINES:
             m = re.fullmatch(pattern, line)
@@ -321,13 +346,19 @@ def drawn_modules(text):
 # COMPARING
 # ==========================================================
 
+def decides(body):
+    """True when a function body has a condition, a comparison or a loop."""
+    return any(kind in ("if", "while", "switch") or re.search(r"\?|&&|\|\||[=!<>]=| [<>] ", without_literals(text))
+               for kind, text in flow(body))
+
+
 def draw(steps):
     """PlantUML lines of a flow."""
     forms = {"if": "if (%s) then (yes)", "else": "else (no)%s", "endif": "endif%s", "while": "while (%s) is (yes)",
              "endwhile": "endwhile (no)%s", "switch": "switch (%s)", "case": "case (%s)",
              "endswitch": "endswitch%s", "break": "break%s", "step": ":%s;"}
     out, depth, around = [], 1, []
-    for kind, text in steps:
+    for i, (kind, text) in enumerate(steps):
         if kind in ("while", "switch"):
             around.append(kind)
         if kind in ("endwhile", "endswitch"):
@@ -342,7 +373,17 @@ def draw(steps):
             out.append("  " * depth + "detach")
         if kind in ("if", "else", "while", "case"):
             depth += 1
+        if kind == "case" and text != "default" and steps[i + 1][0] in ("case", "endswitch"):
+            out.append("  " * depth + NOTHING)
     return out
+
+
+def ends_with_return(steps):
+    """True when nothing can come after these steps."""
+    if steps and steps[-1][0] == "endswitch":
+        ends = [i for i, step in enumerate(steps) if step[0] in ("case", "endswitch")]
+        return all(steps[i - 1][0] == "return" for i in ends[1:])
+    return bool(steps) and steps[-1][0] == "return"
 
 
 def compare_flow(name, drawn, bodies):
@@ -397,12 +438,18 @@ def show(name):
         for f in sorted(functions):
             print("class %s {\n%s}" % (f, "".join("  %s()\n" % n for n in sorted(functions[f] or ()))))
         print("\n".join("%s --> %s" % a for a in sorted(arrows)))
-    elif "::" in name:
+    elif name == "undrawn":
+        drawn = set()
+        for path in glob.glob(os.path.join(ROOT, "design", "*.puml")):
+            if re.search(r"^' check: flow$", read(path), re.M):
+                drawn |= set(drawn_flows(read(path)))
+        print("\n".join(sorted(set(function_bodies()) - drawn)))
+    elif "::" in name or name[0].islower():
         if name not in function_bodies():
             raise ValueError("no function " + name)
         print('partition "%s()" {\nstart' % name)
         steps = flow(function_bodies()[name][0][1])
-        print("\n".join(draw(steps)) + ("\n}" if steps and steps[-1][0] == "return" else "\nstop\n}"))
+        print("\n".join(draw(steps)) + ("\n}" if ends_with_return(steps) else "\nstop\n}"))
     else:
         for function, state in sorted(state_changes(name)[1]):
             print("%s --> %s%s" % ("[*]" if function == "[*]" else "?", state,
@@ -430,8 +477,12 @@ def main():
         bad += len(problems)
         for p in problems:
             print("  FAIL %s: %s" % (os.path.basename(path), p))
-    print("Diagrams against the code: %d diagrams, %d parts compared, %d differences" % (len(diagrams), total, bad))
     print("%d of %d functions are drawn step by step" % (len(drawn), len(bodies)))
+    for name in sorted(set(bodies) - drawn):
+        if any(decides(body) for _, body in bodies[name]):
+            print("  FAIL not drawn, but it has a condition, a comparison or a loop: %s()" % name)
+            bad += 1
+    print("Diagrams against the code: %d diagrams, %d parts compared, %d differences" % (len(diagrams), total, bad))
     return 1 if bad or not diagrams else 0
 
 
