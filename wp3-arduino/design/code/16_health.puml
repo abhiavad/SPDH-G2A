@@ -107,6 +107,19 @@ end note
 }
 
 ' diagnostics.h
+partition "Diagnostics::repaired()" {
+start
+note right
+The only places that change the counters:
+here, segmentAccepted(), sentAgain() and error()
+end note
+  while (codewords--) is (yes)
+    :add(counters.fecCorrected);
+  endwhile (no)
+stop
+}
+
+' diagnostics.h
 partition "Diagnostics::add()" {
 start
 note right

@@ -52,9 +52,7 @@ end note
     :return false;
     detach
   endif
-  while (corrected--) is (yes)
-    :Diagnostics::add(diagnostics_.counters.fecCorrected);
-  endwhile (no)
+  :diagnostics_.repaired(corrected);
   :place = &payload_[seq * BYTES_PER_FRAME];
   if (seq < nextSeq_) then (yes)
     if (memcmp(place, decoded, count) == 0) then (yes)
@@ -68,7 +66,7 @@ end note
   :memcpy(place, decoded, count);
   :nextSeq_++;
   :lastNewDataMs_ = nowMs;
-  :Diagnostics::add(diagnostics_.acceptedSegments);
+  :diagnostics_.segmentAccepted();
   :replies.add(makeReply(ID_ACK, msgId, seq, REPLY_NEW));
   if (nextSeq_ < total()) then (yes)
     :return false;

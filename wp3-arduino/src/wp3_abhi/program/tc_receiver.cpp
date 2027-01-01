@@ -141,8 +141,7 @@ bool TcReceiver::onData(const CanFrame& frame, uint32_t nowMs, Replies& replies)
         nack(msgId, expected, icd::ERR_HAMMING, replies);
         return false;
     }
-    // [ICD 3.5 "Correct it and increase the corrected counter"]
-    while (corrected--) Diagnostics::add(diagnostics_.counters.fecCorrected);
+    diagnostics_.repaired(corrected);
 
     // ------------------------------------------------------
     // Repeated segment
@@ -167,7 +166,7 @@ bool TcReceiver::onData(const CanFrame& frame, uint32_t nowMs, Replies& replies)
     lastNewDataMs_ = nowMs;
     // [P-22] "Accepted segments" counts new DATA segments, not START frames and
     // not repeated ones. Why: the ICD only says [ICD 3.3 "3 | Accepted segments"].
-    Diagnostics::add(diagnostics_.acceptedSegments);
+    diagnostics_.segmentAccepted();
     // [ICD 3.3 "It sends each TC_DATA frame and waits for the matching ACK."]
     replies.add(makeReply(icd::ID_ACK, msgId, seq, icd::REPLY_NEW));
     if (nextSeq_ < total()) return false;

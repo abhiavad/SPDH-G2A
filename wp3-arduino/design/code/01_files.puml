@@ -39,6 +39,9 @@ package "WP3, Abhi: program/" {
     add()
     countsAsFaulty()
     error()
+    repaired()
+    segmentAccepted()
+    sentAgain()
     toByte()
   }
   class "fault_hook\nonly for fault tests" as fault_hook {

@@ -24,7 +24,15 @@ static void testErrors() {
     CHECK(wp4.resets == 0 && wp4.resends == 0 && wp4.fecCorrected == 0 && wp4.storageErrors == 0);
 }
 
+static void testEvents() {
+    Counters wp4{}; Diagnostics d(wp4);
+    d.repaired(0); CHECK(wp4.fecCorrected == 0);
+    d.repaired(3); d.segmentAccepted(); d.sentAgain(); d.sentAgain();
+    CHECK(wp4.fecCorrected == 3 && d.acceptedSegments == 1 && wp4.resends == 2);
+    CHECK(wp4.faultyMessages == 0 && d.lastError == 0);  // events, not errors
+}
+
 int main() {
-    testCounting(); testErrors();
+    testCounting(); testErrors(); testEvents();
     return report("Module diagnostics");
 }

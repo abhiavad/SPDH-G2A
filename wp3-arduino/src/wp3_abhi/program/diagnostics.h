@@ -31,6 +31,14 @@ struct Diagnostics {
     // [ICD 3.3 "Our own diagnostic counters stop at 255 instead of going back to 0"]
     static uint8_t toByte(uint32_t counter) { return counter > 255 ? 255 : (uint8_t)counter; }
 
+    // What happened. Nothing else in this program changes these counters [P-22].
+    // [ICD 3.5 "Correct it and increase the corrected counter"]
+    void repaired(uint16_t codewords) {
+        while (codewords--) add(counters.fecCorrected);
+    }
+    void segmentAccepted() { add(acceptedSegments); }
+    void sentAgain() { add(counters.resends); }
+
     // Every error of this program passes here, so all counters agree.
     void error(uint8_t code) {
         lastError = code;

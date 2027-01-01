@@ -139,7 +139,7 @@ bool TmSender::poll(uint32_t nowMs, CanFrame& frame) {
         frame = makeData(icd::ID_TM_DATA, msgId_, seq_, payload_, length_);
     }
     // [P-22] "Resends" counts every frame that is sent again.
-    if (segmentAttempts_ > 0 || messageAttempts_ > 1) Diagnostics::add(diagnostics_.counters.resends);
+    if (segmentAttempts_ > 0 || messageAttempts_ > 1) diagnostics_.sentAgain();
     segmentAttempts_++;
     state_ = WAIT_SEGMENT;
     timerMs_ = nowMs;

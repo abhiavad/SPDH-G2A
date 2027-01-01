@@ -58,7 +58,7 @@ end note
     :frame = makeData(ID_TM_DATA, msgId_, seq_, payload_, length_);
   endif
   if (segmentAttempts_ > 0 || messageAttempts_ > 1) then (yes)
-    :Diagnostics::add(diagnostics_.counters.resends);
+    :diagnostics_.sentAgain();
   endif
   :segmentAttempts_++;
   :state_ = WAIT_SEGMENT;
