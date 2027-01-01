@@ -89,10 +89,6 @@ static void testReferenceB() {
     CHECK((b.store.result == Bytes{0, 0, 0, 4, 0xF8, 0x8A}));
     b.sent();
     Bytes text; for (int i = 0; i < 100; i++) text.push_back((uint8_t)('0' + i % 10));
-    CHECK(messageCrc(7, 3, text.data(), 100) == 0x5B61);
-    CHECK(same(makeStart(0x100, 1, 3, 100, 0x5B61), 0x100, {1, 3, 1, 0, 0x64, 0x22, 0x5B, 0x61}));
-    CHECK(same(makeData(0x101, 3, 0, text.data(), 100), 0x101, {3, 0, 3, 3, 0x13, 4, 0x13, 0x1A}));
-    CHECK(same(makeData(0x101, 3, 33, text.data(), 100), 0x101, {3, 0x21, 0x13, 0x4F}));
     b.message(7, 3, text); b.run(40);
     CHECK(count(b.sent(), 0x110) == 35);
     CHECK((b.store.result == Bytes{0, 0, 0, 0x64, 0xE3, 0x31}));

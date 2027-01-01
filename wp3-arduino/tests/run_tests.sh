@@ -39,7 +39,24 @@ g++ -std=c++11 -Wall -Isrc/wp4_lucho -o build/test_wp4 tests/wp4_lucho/test.cpp 
     && ./build/test_wp4 > build/test_wp4.txt; ok=$?
 echo "Lucho's WP4 tests: $(tail -1 build/test_wp4.txt)"; [ $ok = 0 ] || exit 1
 
-# WP3: the logic alone, with Lucho's code, and then the sketch in its three builds.
+# The modules one by one, in the order of the layers. Each test is built from a copy that holds only the
+# files named so far, so a module that needs a higher one does not build.
+LAYERS=build/layers
+rm -rf $LAYERS
+add() {
+    for file in "$@"; do mkdir -p "$LAYERS/$(dirname "$file")" && cp "$file" "$LAYERS/$file" || exit 1; done
+}
+module() {
+    name=$1; shift
+    add "$@" $T/modules/test_$name.cpp
+    compile_and_run test_$name -Wshadow -I$LAYERS/src/wp4_lucho \
+        $LAYERS/$T/modules/test_$name.cpp $(find $LAYERS/src -name '*.cpp')
+}
+P=src/wp3_abhi/program
+add src/wp2_jos/* src/wp4_lucho/* tests/wp4_lucho/fake_memory.h $P/icd.h $P/wp3_config.h $T/check.h
+module can_frame        $P/can_frame.* $T/frames.h
+
+# WP3 as a whole: the logic alone, with Lucho's code, and then the sketch in its three builds.
 compile_and_run test_logic -Wshadow -DWP3_FAULT_INJECTION=1 $T/test_logic.cpp $PROGRAM
 compile_and_run test_storage -Wshadow -Isrc/wp4_lucho $T/test_storage.cpp $UNO/simulated_uno.cpp $PROGRAM
 compile_and_run test_usb_tests -DWP3_BUILD=1 $T/test_usb_tests.cpp $UNO/simulated_uno.cpp $SKETCH
