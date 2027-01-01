@@ -3,6 +3,7 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title From a complete message to its result
+caption ICD 3.3 and 3.4  |  Requirements SYS-18 to 21  |  Tests V-12 to V-17
 
 
 ' uno_node.cpp
@@ -10,7 +11,8 @@ partition "UnoNode::offerCommand()" {
 start
 note right
 Lucho's code decides: new, duplicate or refused.
-It saves a new command before we confirm it
+It saves a new command before we confirm it.
+Saving "started" failed: P-24
 end note
   :msgId = receiver_.msgId();
   :work_ = WORK_NONE;
@@ -77,6 +79,7 @@ stop
 partition "UnoNode::returnResult()" {
 start
 note right
+Already being sent: go on (P-27)
 Next: 12_sender
 end note
   :send(makeReply(ID_TC_RESULT, msgId, result[0], lastSeq));

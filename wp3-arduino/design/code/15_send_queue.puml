@@ -3,6 +3,9 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title Frames that wait for the CAN chip
+!$SEGMENT_ACK_MS = 250
+!$TX_QUEUE_SIZE = 8
+caption ICD 3.1  |  Requirements SYS-16, 17  |  Tests V-08
 
 
 ' uno_node.cpp
@@ -24,6 +27,9 @@ stop
 ' send_queue.cpp
 partition "SendQueue::add()" {
 start
+note right
+Room for $TX_QUEUE_SIZE frames (P-09)
+end note
   if (count_ < TX_QUEUE_SIZE) then (yes)
     :frames_[count_++] = frame;
   endif
@@ -34,7 +40,8 @@ stop
 partition "SendQueue::flush()" {
 start
 note right
-Frames that are stuck for too long are dropped
+Bus blocked for $SEGMENT_ACK_MS ms:
+the waiting frames are dropped (P-14)
 end note
   while (sent < count_ && can_.send(frames_[sent])) is (yes)
     :sent++;

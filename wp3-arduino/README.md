@@ -28,12 +28,13 @@ The ICD and other team documents call this board "Nano". The firmware is made fo
 | `src/wp3_abhi/board/` | The hardware: CAN chip, output pin, EEPROM, watchdog |
 | `src/wp3_abhi/usb_tests/` | Tests that run on the Uno. Not part of the real program |
 | `src/wp2_jos/`, `src/wp4_lucho/` | Teammates' code, unchanged |
-| `design/` | Diagrams of the program (PlantUML). See "Working with the diagrams" |
+| `design/explain/` | Four diagrams that explain the design. **Start here** |
+| `design/code/` | Diagrams of the program, compared with the code. See "Working with the diagrams" |
 | `tests/` | Tests that run on a computer, again with one folder per person |
 | `libraries/` | The Adafruit code that the computer tests use |
 | `tools/` | Two scripts: take teammates' updates, and compare the diagrams with the code |
 
-Start with the diagrams in the order of their numbers. Then read the program in this order. Each file uses only files above it, except `uno_node` and the main sketch, which connect everything.
+Start with the four diagrams in `design/explain/`. Then read the program in this order, with `design/code/` next to it. Each file uses only files above it, except `uno_node` and the main sketch, which connect everything.
 
 | File | Job | WP3 task |
 | --- | --- | --- |
@@ -94,23 +95,41 @@ WP3 tasks: 1 MCP2515 setup, 2 CAN reception and reassembly, 3 Hamming, CRC and v
 
 ### Working with the diagrams
 
-The diagrams in `design/` are the pseudocode of the program. They use the names of the code. **Code and diagram change together, in the same commit.**
+There are two sets. Each picture names its ICD sections, requirements (SYS) and tests (V).
+
+| Folder | For | Diagrams |
+| --- | --- | --- |
+| `design/explain/` | Understanding the design, in plain words. Each fits on one page or slide | A the system, B one command with its real frames, C a saved command and a restart, D three faults |
+| `design/code/` | Checking the code. They are its pseudocode, with the names of the code | 01 to 20, see below |
+
+| Subject | Diagrams in `design/code/` |
+| --- | --- |
+| Overview and start | `01_files`, `02_start_up` (with a legend), `03_one_loop` |
+| Receive | `04_received_frame`, `05_start_frame`, `06_data_frame`, `07_command_check`, `08_receiver_states` |
+| Save and carry out | `09_command_to_result`, `10_execute`, `20_read_commands`, `11_storage` |
+| Send the result | `12_sender`, `13_sender_answers`, `14_sender_states`, `15_send_queue` |
+| Health and test faults | `16_health`, `17_fault_hook` |
+| Hardware | `18_can_chip`, `19_eeprom` |
+
+**Code and diagram change together, in the same commit.**
 
 - **From diagram to code:** change the diagram first, then the code, until `python tools/check_diagrams.py` reports `0 differences`.
 - **From code to diagram:** change the code and run the same command. It names the first step that differs. `python tools/check_diagrams.py --show UnoNode::poll` prints how the code of that function is drawn now, ready to copy. `--show TcReceiver` does this for the states of a class and `--show modules` for the files.
 
 | Diagram | Compared automatically | A person must compare |
 | --- | --- | --- |
+| `explain/` A to D | Names and CAN IDs of frames. Their bytes, against the test that uses the frames of the ICD. In C, the names of the states | **The order of events, the arrows and all other words** |
 | `01_files` | Files, public functions, who includes whom | Owner and colour of each group |
 | `08_receiver_states`, `14_sender_states` | The states, and which function changes to which state | Where an arrow starts, and the words after the function name |
-| All others | Every step, condition, loop and `return` of the drawn functions, word for word and in order | Notes |
+| All others in `code/` | Every step, condition, loop and `return` of the drawn functions, word for word and in order | Notes |
+| Every diagram | Numbers in a line such as `!$SEGMENT_ACK_MS = 250` | Numbers that are typed in the text |
 
 - **Every function in `program/`, `board/` and the main sketch that has a condition, a comparison or a loop must be drawn.** The check fails and names it if it is not.
-- **Not compared:** the content of the other functions, which only fill in bytes, pass something on or set start values. `--show undrawn` lists them. The tests cover them.
+- **Not compared:** the content of the functions that are not drawn. They only fill in bytes, pass something on or set start values. `--show undrawn` lists them. The tests cover them.
 - In the steps, `icd::`, `cfg::`, types, and variables without a value or with 0 are left out.
 - The check shows that diagram and code say the same. It does not show that either is right; the tests do that.
 
-**Making the pictures** needs Java and `plantuml.jar` from https://github.com/plantuml/plantuml/releases. Run `java -jar plantuml.jar design` in this folder; the pictures appear in `design/` and are not committed. PlantUML cuts off a PNG at 4,096 pixels; a longer diagram needs `-tsvg` or a split. This works without an internet connection. The website plantuml.com also draws them, but then the diagram is sent to an outside server.
+**Making the pictures** needs Java and `plantuml.jar` from https://github.com/plantuml/plantuml/releases. Run `java -jar plantuml.jar design/explain design/code` in this folder; the pictures appear next to the diagrams and are not committed. PlantUML cuts off a PNG at 4,096 pixels; a longer diagram needs `-tsvg` or a split. This works without an internet connection. The website plantuml.com also draws them, but then the diagram is sent to an outside server.
 
 ### Taking updates from the team
 
@@ -169,6 +188,9 @@ No project document settles these, or two documents differ. The number stands in
 | P-27 | RESULT_REQ while that result is already being sent | The transfer goes on | Jos and Abhi | `UnoNode::returnResult()` |
 | P-28 | Watchdog time | Confirmed by measuring on the real Uno | Abhi. Measure again when Lucho's save function changes | `WATCHDOG_TIME` |
 | P-29 | Which program is built | The real program. It must stay `0` in the version that is handed in | Abhi | `WP3_BUILD` |
+| P-30 | Storage damaged or not prepared at start-up: what "last error" says | It stays `00` until a command arrives. Health already says "error" | Abhi and Jos | `setup()`, `UnoNode::begin()` |
+| P-31 | What "4 attempts in total" means for a result of several frames | 4 per frame and 4 per message. In the worst case `TM_START` goes out 16 times | Jos and Abhi | `retrySegment()` and `retryMessage()` in `tm_sender.cpp` |
+| P-32 | Restart when the last command was already finished. The ICD says "Return the saved result" | The result is sent when the STM32 asks for it, not by itself | Jos and Abhi | `UnoNode::begin()`, `Wp4Store::begin()` |
 
 **Two limits of the Adafruit library to test first with the module**
 
@@ -183,11 +205,11 @@ Needs `g++` and Python. Run `sh tests/run_tests.sh`, on Windows in Git Bash. Wit
 
 | Test | Expected | What it checks |
 | --- | --- | --- |
-| `check_diagrams.py` | 19 diagrams, 0 differences | The diagrams in `design/` against the code |
+| `check_diagrams.py` | 24 diagrams, 0 differences | The diagrams in `design/` against the code |
 | `check_with_simon.py` | 42 checks, 0 problems | The ICD values, and the answer to each command, against Simon's code |
 | `test_codec` | 67792 checks, 0 different | Jos's code against Simon's, for every codeword with one and two wrong bits |
 | Lucho's own tests | 85837 checks, 0 wrong | His storage code |
-| `test_logic` | 107 checks, 0 failed | The program without hardware: the reference frames A, B and C of the ICD, errors, timeouts, retries, a blocked bus |
+| `test_logic` | 116 checks, 0 failed | The program without hardware: the reference frames A, B and C of the ICD, errors, timeouts, retries, a blocked bus |
 | `test_storage` | 70 checks, 0 failed | The program with Lucho's code: a restart in every state, a power cut after every written byte, damaged memory |
 | `test_usb_tests` | 20 checks, 0 failed | The USB tests themselves, with an EEPROM as slow as the real one |
 | `test_real_program` | 36 and 6 checks, 0 failed | The whole sketch and the CAN check, with the real library and a simulated MCP2515 |
@@ -256,11 +278,12 @@ Not done yet. Wiring for a loose MCP2515 module with TJA1050. Source: DomoticX; 
 
 ## Versions
 
+- **1.3:** four diagrams that explain the design. Errors in the other diagrams corrected, and time limits, requirements, tests and open points added to them. P-30 to P-32 added. No change in the program.
 - **1.0:** the version that all further work builds on.
   - One folder per person and per job. The three separate test sketches became part of the main sketch (`WP3_BUILD`), so nothing is copied twice.
   - Values, counters and record types that Lucho's code already has are taken from it. Simon's code is read from `gs/`.
   - CAN starts before the storage. No change in what goes over the bus.
-  - Diagrams in `design/`: every function that decides something is drawn, and a script compares them with the code.
+  - Diagrams of the program: every function that decides something is drawn, and a script compares them with the code.
   - Made in three commits, whose messages still say v1.0 (`c41c9fe`), v1.1 (`52f9f2e`) and v1.2 (`5ddd0fb`). The program is the same in all three. The tests on the real Uno ran on `c41c9fe`.
 - **0.9:** documents rewritten for the reader of this repository. No change in the program.
 - **0.8:** not published. Jos's codec is checked against Simon's, and Lucho's `putNumber()` and `crc16()` replace our own functions. The update script also takes Simon's code and works without `g++`. Watchdog time confirmed by measurement. `ORIGIN.md` added. No change in what the board sends.

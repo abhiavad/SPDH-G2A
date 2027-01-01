@@ -3,13 +3,25 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title What happens after power-on or a restart
+!$WATCHDOG_TIME = 4
+caption ICD 3.4  |  Requirements SYS-16, 17, 21  |  Tests V-09, V-13, V-17
+legend bottom
+  **How to read the diagrams in this folder**
+  A box is one step of the code, with the names of the code.
+  "yes" is the branch when the condition is true. The other arrow is "no".
+  A box "return" or "break" without an arrow ends the function or the choice.
+  "... is on" is decided when the program is built, not while it runs.
+  P-numbers are open points. They stand in README.md.
+endlegend
+
 
 
 ' wp3-arduino.ino
 partition "setup()" {
 start
 note right
-Next: 11_storage for storage.begin()
+Next: 11_storage for storage.begin(), 18_can_chip for can.begin().
+Without a CAN chip the program stops (P-23)
 end note
   :startWatchdog();
   :Serial.begin(USB_TEXT_BAUD);
@@ -53,7 +65,8 @@ stop
 partition "loop()" {
 start
 note right
-Next: 03_one_loop
+If one loop takes longer than $WATCHDOG_TIME s, the watchdog
+restarts the board (P-28). Next: 03_one_loop
 end note
   :feedWatchdog();
   if (WP3_CAN_CHECK is on) then (yes)
@@ -81,8 +94,8 @@ stop
 partition "stopHere()" {
 start
 note right
-Nothing more is done until
-somebody presses reset
+Nothing more is done until the board is
+reset, by hand or by the STM32
 end note
   while (1) is (yes)
     :feedWatchdog();

@@ -4,10 +4,12 @@
 ' check: states TcReceiver
 title States of TcReceiver: one message from the STM32
 !pragma layout smetana
+!$RECEIVE_TIMEOUT_MS = 2000
+caption ICD 3.3  |  Requirements SYS-10 to 12  |  Tests V-03 to V-07
 
 state IDLE : No message, or it was dropped
 state RECEIVING : TC_START accepted, segments come in
-state COMPLETE : All checks passed, handed to Lucho's code
+state COMPLETE : All checks passed, ready for Lucho's code
 
 [*] --> IDLE
 IDLE --> RECEIVING : onStart()
@@ -15,5 +17,5 @@ COMPLETE --> RECEIVING : onStart()\nthe next message
 RECEIVING --> RECEIVING : onStart()\nthe same START after data: begin again
 RECEIVING --> COMPLETE : finish()\nCRC and command are right
 RECEIVING --> IDLE : finish()\nCRC or command is wrong
-RECEIVING --> IDLE : checkTimeout()\nno new data for too long
+RECEIVING --> IDLE : checkTimeout()\nno new data for $RECEIVE_TIMEOUT_MS ms
 @enduml

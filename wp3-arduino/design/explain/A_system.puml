@@ -1,0 +1,57 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: facts
+title A. The system, and the part of the Arduino Uno in it
+!pragma layout smetana
+!$HEARTBEAT_PERIOD_MS = 1000
+!$HOUSEKEEPING_PERIOD_MS = 5000
+!$WATCHDOG_TIME = 4
+!$PIN_OUTPUT_0 = 4
+!$s1 = $HEARTBEAT_PERIOD_MS / 1000
+!$s5 = $HOUSEKEEPING_PERIOD_MS / 1000
+skinparam defaultTextAlignment center
+skinparam rectangle {
+  RoundCorner 8
+  BackgroundColor White
+  BackgroundColor<<tested>> #C8E6C9
+  BorderColor<<tested>> #2E7D32
+  BackgroundColor<<untested>> #FFF3C4
+  BorderColor<<untested>> #B26A00
+  BorderStyle<<untested>> dashed
+}
+hide stereotype
+
+rectangle "**PC: ground station** (WP1, Simon)\nSends commands, shows results" as pc
+rectangle "**STM32 Nucleo** (WP2, Jos)\nSaves each command in its Flash memory,\nsends it on, and watches the Uno" as stm
+rectangle "**CAN module** MCP2515 + TJA1050\nThe Uno has no CAN of its own" <<untested>> as chip
+
+rectangle "<U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0><U+00A0>**Arduino Uno R3** (WP3, Abhi)" as uno {
+  rectangle "**1 Receive**\nRebuilds the message from pieces of 3 bytes.\nRepairs 1 wrong bit, refuses worse damage" <<tested>> as rx
+  rectangle "**2 Save** (with WP4 code, Lucho)\nWrites the command to memory first.\nDecides: new, repeated or refused" <<tested>> as save
+  rectangle "**3 Carry out**\nReads the command back, does it,\nand saves the result" <<tested>> as run
+  rectangle "**4 Answer**\nSends the result in frames,\nand again if nobody confirms it" <<tested>> as tx
+  rectangle "**EEPROM**\nKeeps its content\nwithout power" <<tested>> as mem
+  rectangle "**Health**\nHeartbeat every $s1 s, report every $s5 s.\nWatchdog: restart after $WATCHDOG_TIME s without progress" <<tested>> as health
+}
+rectangle "**Output 0**, pin D$PIN_OUTPUT_0\nSwitched ON or OFF by a command" <<untested>> as out
+
+pc <--> stm : UART cable\n115200 baud
+stm <-[dashed]-> chip : CAN bus\n125 kbit/s (speed: P-01)
+stm .[dashed].> uno : reset wire:\nrestarts a silent Uno
+chip <-[dashed]-> rx : SPI: frames\nin and out
+rx --> save
+save --> run
+run --> tx
+save <-> mem
+run -[dashed]-> out
+tx -[hidden]-> health
+
+legend bottom
+  |<#C8E6C9>  Green  | Ran on the real Uno R3 on 1 January 2027, over USB. A small program on the same Uno played the STM32 |
+  |<#FFF3C4>  Yellow, dashed  | Not tested on hardware yet: the CAN module, both links to the STM32, and the voltage on pin D$PIN_OUTPUT_0 |
+  |  White  | Work of the others, not judged here |
+  ICD 3.1  |  Requirements SYS-01, 03, 04, 13 to 15, 18 to 23  |  The complete chain is test V-01, not run yet
+  The team documents call this board "Nano". It is an Uno R3 (D-01). P-numbers: open points in README.md
+endlegend
+@enduml

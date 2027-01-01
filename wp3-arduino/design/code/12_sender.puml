@@ -2,7 +2,11 @@
 ' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
-title How a result is sent, and sent again
+title How a result or housekeeping record is sent, and sent again
+!$MAX_ATTEMPTS = 4
+!$MESSAGE_ACK_MS = 2000
+!$SEGMENT_ACK_MS = 250
+caption ICD 3.1 and 3.3  |  Requirements SYS-10 to 12  |  Tests V-03, V-04, V-15, V-16
 
 
 ' tm_sender.cpp
@@ -28,7 +32,9 @@ stop
 partition "TmSender::poll()" {
 start
 note right
-Gives the next frame to send
+Gives the next frame to send.
+No TM_ACK for a frame: $SEGMENT_ACK_MS ms.
+No final TM_ACK, or STM32 busy: $MESSAGE_ACK_MS ms.
 Next: 13_sender_answers
 end note
   if (timerRestart_) then (yes)
@@ -64,6 +70,9 @@ end note
 ' tm_sender.cpp
 partition "TmSender::retrySegment()" {
 start
+note right
+At most $MAX_ATTEMPTS attempts per frame
+end note
   if (segmentAttempts_ >= MAX_ATTEMPTS) then (yes)
     :return giveUp();
     detach
@@ -75,6 +84,10 @@ stop
 ' tm_sender.cpp
 partition "TmSender::retryMessage()" {
 start
+note right
+At most $MAX_ATTEMPTS attempts per message.
+Together with the limit per frame: P-31
+end note
   if (messageAttempts_ >= MAX_ATTEMPTS) then (yes)
     :return giveUp();
     detach
@@ -89,6 +102,10 @@ stop
 ' tm_sender.cpp
 partition "TmSender::giveUp()" {
 start
+note right
+The saved result is not lost.
+The STM32 can ask for it
+end note
   :diagnostics_.error(ERR_LINK_TIMEOUT);
   :state_ = IDLE;
 stop

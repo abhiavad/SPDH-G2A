@@ -1,0 +1,70 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: flow
+title The commands that only read, and TEST_DATA
+!$MAX_RESULT = 22
+caption ICD 3.4  |  Requirements SYS-05 to 07, 24, 25  |  Tests V-01, V-02, V-10
+
+
+' command_executor.cpp
+partition "CommandExecutor::getStatus()" {
+start
+note right
+8 bytes: result code, command, health, flags,
+uptime (2), pending records (2). The command that
+is being carried out is not counted as pending
+end note
+  :pending = store_.pendingRecords();
+  :r[2] = telemetry_.health();
+  :r[3] = telemetry_.flags();
+  :put16(&r[4], telemetry_.uptimeSeconds());
+  :put16(&r[6], pending > 0 ? pending - 1 : 0);
+  :return 8;
+  detach
+}
+
+' command_executor.cpp
+partition "CommandExecutor::getOutput()" {
+start
+note right
+4 bytes: result code, command, output, state
+end note
+  :r[2] = p[1];
+  :r[3] = output_.get();
+  :return 4;
+  detach
+}
+
+' command_executor.cpp
+partition "CommandExecutor::getFaultCounters()" {
+start
+note right
+$MAX_RESULT bytes: result code, command,
+five counters of 4 bytes
+end note
+  :counters = store_.counters();
+  :putNumber(&r[2], counters.resets);
+  :putNumber(&r[6], counters.resends);
+  :putNumber(&r[10], counters.faultyMessages);
+  :putNumber(&r[14], counters.fecCorrected);
+  :putNumber(&r[18], counters.storageErrors);
+  :return MAX_RESULT;
+  detach
+}
+
+' command_executor.cpp
+partition "CommandExecutor::testData()" {
+start
+note right
+6 bytes: result code, 00, length of the text (2),
+CRC of the text (2)
+end note
+  :r[1] = CMD_TEST_DATA;
+  :put16(&r[2], command.payloadLength);
+  :put16(&r[4], codec::crc16(command.payload, command.payloadLength));
+  :return 6;
+  detach
+}
+
+@enduml

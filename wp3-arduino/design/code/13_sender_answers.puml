@@ -3,6 +3,8 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title What the sender does with TM_ACK and TM_NACK
+!$MESSAGE_ACK_MS = 2000
+caption ICD 3.1 and 3.3  |  Requirements SYS-10 to 12  |  Tests V-03, V-04, V-15, V-16
 
 
 ' tm_sender.cpp
@@ -40,8 +42,9 @@ stop
 partition "TmSender::onNack()" {
 start
 note right
-Most errors: send again.
-Busy or full: wait. Others: stop
+Damaged or late: send again.
+Busy or full: wait $MESSAGE_ACK_MS ms.
+All others: stop (P-19)
 end note
   if (!active() || state_ == SEND || frame.dlc != REPLY_SIZE || frame.data[0] != msgId_) then (yes)
     :return;
@@ -51,7 +54,7 @@ end note
   :error = frame.data[2];
   switch (error)
   case (ERR_CRC, ERR_HAMMING, ERR_SEQUENCE, ERR_MESSAGE_TIMEOUT, ERR_LINK_TIMEOUT)
-    :(nothing);
+    :(go on below);
   case (ERR_BUSY, ERR_STORAGE_FULL)
     :moveTo(HOLD);
     :return;

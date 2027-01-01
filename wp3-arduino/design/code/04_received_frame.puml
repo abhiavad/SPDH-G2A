@@ -3,11 +3,16 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title What happens with a received frame
+caption ICD 3.3  |  Requirements SYS-08, 09  |  Tests V-01, V-10, V-15, V-16
 
 
 ' uno_node.cpp
 partition "UnoNode::handle()" {
 start
+note right
+Short frames with a wrong
+length are ignored (P-20)
+end note
   :frame = received;
   if (WP3_FAULT_INJECTION is on) then (yes)
     if (!faults_.onReceive(frame)) then (yes)
@@ -25,7 +30,7 @@ start
     endif
     :send(telemetry_.status());
     :housekeepingDue_ = true;
-  case (ID_RESULT_REQ)
+  case (                ID_RESULT_REQ)
     if (frame.dlc == RESULT_REQ_SIZE) then (yes)
       :answerResultRequest(frame.data[0]);
     endif
@@ -45,6 +50,10 @@ stop
 ' uno_node.cpp
 partition "UnoNode::handleCommandFrame()" {
 start
+note right
+Complete: the message can be saved.
+Next: 09_command_to_result
+end note
   :replies.count = 0;
   :complete = receiver_.onFrame(frame, nowMs_, replies);
   while (i = 0; i < replies.count; i++) is (yes)
@@ -60,7 +69,7 @@ stop
 partition "TcReceiver::onFrame()" {
 start
 note right
-Next: 05_start_frame
+Next: 05_start_frame and 06_data_frame
 end note
   if (frame.id == ID_TC_START) then (yes)
     :onStart(frame, nowMs, replies);
@@ -77,7 +86,8 @@ end note
 partition "UnoNode::answerResultRequest()" {
 start
 note right
-The STM32 asks for a saved result
+The STM32 asks for a saved result.
+Damaged storage: NACK 0D (P-15)
 end note
   :error = store_.findResult(msgId, result, length, lastSeq);
   if (error == ERR_NONE) then (yes)

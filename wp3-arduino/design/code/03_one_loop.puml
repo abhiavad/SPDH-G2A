@@ -3,13 +3,19 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title One loop of the program
+!$HEARTBEAT_PERIOD_MS = 1000
+!$HOUSEKEEPING_PERIOD_MS = 5000
+!$MAX_RX_PER_LOOP = 4
+!$MIN_FREE_PLACES = 3
+caption ICD 3.1  |  Requirements SYS-13 to 15  |  Tests V-10, V-11
 
 
 ' uno_node.cpp
 partition "UnoNode::poll()" {
 start
 note right
-The sketch calls this again and again
+The sketch calls this again and again.
+Replies go out before a slow save (P-21)
 end note
   :nowMs_ = nowMs;
   :telemetry_.update(nowMs);
@@ -33,6 +39,8 @@ stop
 partition "UnoNode::receiveFrames()" {
 start
 note right
+At most $MAX_RX_PER_LOOP frames per loop, and only when $MIN_FREE_PLACES
+places in the queue are free (P-09).
 Next: 04_received_frame
 end note
   while (i = 0; i < MAX_RX_PER_LOOP; i++) is (yes)
@@ -64,6 +72,10 @@ stop
 ' uno_node.cpp
 partition "UnoNode::sendReports()" {
 start
+note right
+Heartbeat every $HEARTBEAT_PERIOD_MS ms,
+housekeeping every $HOUSEKEEPING_PERIOD_MS ms
+end note
   if (nowMs_ - lastHeartbeatMs_ >= HEARTBEAT_PERIOD_MS && queue_.space() > 0) then (yes)
     :lastHeartbeatMs_ = nowMs_;
     :send(telemetry_.heartbeat());
@@ -91,8 +103,8 @@ stop
 partition "UnoNode::doWork()" {
 start
 note right
-One storage step per loop
-Next: 09_command_to_result
+One storage step per loop. The steps are explained
+in explain/C_saved_command. Next: 09_command_to_result
 end note
   switch (work_)
   case (WORK_OFFER)

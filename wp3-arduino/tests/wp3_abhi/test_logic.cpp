@@ -103,6 +103,17 @@ static void testReferenceA() {
     s = b.sent();
     CHECK(s.size() == 4 && s[0].id == 0x112 && s[1].id == 0x212);
     CHECK(b.out.calls == 2);  // start-up and one execution
+
+    // The same, with every TM_ACK written out. After the last one nothing is sent again.
+    LogicBench c; c.answerTm = false; c.boot(); c.run(2);
+    c.give(START_A); c.give(DATA_A, 40);
+    for (const CanFrame& ack : {frameOf(0x120, {1, 0xFF, 0}), frameOf(0x120, {1, 0, 0}),
+                                frameOf(0x120, {1, 1, 0}), frameOf(0x120, {1, 0xFE, 0})}) c.give(ack);
+    s = c.sent();
+    CHECK(s.size() == want.size());
+    for (size_t i = 0; i < want.size() && i < s.size(); i++) CHECK(same(s[i], want[i].first, want[i].second));
+    c.run(2500);
+    CHECK(count(c.sent(), 0x212) == 0);
 }
 
 static void testReferenceB() {

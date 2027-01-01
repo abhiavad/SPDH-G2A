@@ -3,13 +3,15 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title Is this command allowed?
+caption ICD 3.4  |  Requirements SYS-08, 09  |  Tests V-01, V-22
 
 
 ' command_check.cpp
 partition "checkCommand()" {
 start
 note right
-First the length, then the values
+First the length, then the values.
+Unknown command: NACK 06 (P-13)
 end note
   if (length == 0 || length > MAX_PAYLOAD) then (yes)
     :return ERR_LENGTH;

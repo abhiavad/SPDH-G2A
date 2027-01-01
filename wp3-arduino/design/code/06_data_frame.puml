@@ -3,13 +3,18 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title TC_DATA: the pieces of a message, until it is complete
+!$BYTES_PER_FRAME = 3
+!$RECEIVE_TIMEOUT_MS = 2000
+caption ICD 3.3 and 3.5  |  Requirements SYS-05 to 07, 10 to 12  |  Tests V-03 to V-07
 
 
 ' tc_receiver.cpp
 partition "TcReceiver::onData()" {
 start
 note right
-TC_DATA brings up to 3 bytes
+TC_DATA brings up to $BYTES_PER_FRAME bytes.
+Data without a START: P-17.
+Wrong or changed segment: P-18
 end note
   if (frame.dlc < DATA_HEADER) then (yes)
     :return false;
@@ -122,6 +127,10 @@ end note
 ' tc_receiver.cpp
 partition "TcReceiver::checkTimeout()" {
 start
+note right
+After $RECEIVE_TIMEOUT_MS ms without
+new data (P-08)
+end note
   if (state_ != RECEIVING || nowMs - lastNewDataMs_ < RECEIVE_TIMEOUT_MS) then (yes)
     :return;
     detach

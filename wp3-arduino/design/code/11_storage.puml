@@ -3,6 +3,7 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title The connection to Lucho's storage code
+caption ICD 3.4, WP4 page  |  Requirements SYS-18 to 21  |  Tests V-12 to V-14, V-17, V-25
 
 
 ' wp4_store.cpp

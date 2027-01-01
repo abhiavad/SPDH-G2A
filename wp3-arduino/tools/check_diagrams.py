@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 """
-check_diagrams.py: compares the PlantUML diagrams in design/ with the code of WP3.
+check_diagrams.py: compares the PlantUML diagrams in design/explain/ and design/code/ with the code of WP3.
 
 Usage, in the folder wp3-arduino. Needs only Python:
   python tools/check_diagrams.py                        compare everything
@@ -14,12 +14,15 @@ Responsibilities
   - read the lines of a diagram that have a counterpart in the code, and say where the two differ
 Not here
   - drawing the pictures: PlantUML does that
-  - notes, titles and the words after a state change: a person has to compare those
+  - other words in notes and titles, and the words after a state change: a person has to compare those
 
 What is compared stands in each diagram, in a line that starts with "' check:"
   modules          files of program/ and board/, their public functions, and who includes whom
   states <class>   the states, and which function changes to which state
   flow             every step, condition, loop and return of each drawn function, in order
+  facts            CAN frames "NAME (0x100)", also their bytes, and the names of saved states and program steps.
+                   The order of events, the arrows and the other words are not compared
+In every diagram: a line "!$NAME = value" must give the value that the code has for NAME.
 A function of program/, board/ or the sketch that has a condition, a comparison or a loop must be drawn.
 """
 import glob
@@ -31,6 +34,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WP3 = os.path.join(ROOT, "src", "wp3_abhi")
 # Everybody includes these two, so arrows to them would say nothing.
 NO_ARROWS_TO = ("icd", "wp3_config")
+# The expected frames in this test are copied from the ICD, and the program has to produce or accept them.
+TEST_FRAMES = os.path.join(ROOT, "tests", "wp3_abhi", "test_logic.cpp")
+WP4_VALUES = os.path.join(ROOT, "src", "wp4_lucho", "config.h")
 SKETCH = "sketch"
 SKETCH_FILE = os.path.join(ROOT, "wp3-arduino.ino")
 
@@ -42,6 +48,10 @@ def read(path):
 
 def code_files():
     return sorted(p for d in ("program", "board") for p in glob.glob(os.path.join(WP3, d, "*.*")))
+
+
+def diagram_files():
+    return sorted(glob.glob(os.path.join(ROOT, "design", "*", "*.puml")))
 
 
 def stem(path):
@@ -231,6 +241,27 @@ def module_list():
     return functions, arrows
 
 
+def constants():
+    """{name: number} of the fixed values and settings. WDTO_4S counts as 4 (seconds)."""
+    found = {}
+    for path in (WP4_VALUES, os.path.join(WP3, "program", "icd.h"), os.path.join(WP3, "program", "wp3_config.h")):
+        for name, value in re.findall(r"^const \w+ +(\w+)\s*= (?:WDTO_)?(\w+?)[LS]?;", without_comments(read(path)), re.M):
+            if re.fullmatch(r"0x[0-9A-Fa-f]+|\d+", value):
+                found[name] = int(value, 0)
+    return found
+
+
+def tested_frames():
+    """{(CAN ID, (byte, ...))} of the frames that are written out in the test."""
+    found = set()
+    for frame_id, data in re.findall(r"0x([0-9A-F]{3}), \{([^{}]*)\}", read(TEST_FRAMES)):
+        try:
+            found.add((int(frame_id, 16), tuple(int(b, 0) for b in data.split(","))))
+        except ValueError:
+            pass  # this one is calculated in the test
+    return found
+
+
 def public_functions(text):
     text = re.sub(r"^[ \t]*#[^\n]*", "", text, flags=re.M)
     names = set()
@@ -264,20 +295,20 @@ def public_functions(text):
 # ==========================================================
 
 def diagram_lines(text):
-    """The lines without comments and notes."""
+    """The lines without comments, notes and the legend."""
     out, in_note = [], False
     for raw in text.splitlines():
         line = raw.strip()
         if in_note:
-            in_note = not re.match(r"end ?note\b", line)
-        elif re.match(r"(floating )?note\b", line) and ":" not in line.split('"')[-1]:
+            in_note = not re.match(r"end ?(note|legend)\b", line)
+        elif re.match(r"(floating )?(note|legend)\b", line) and ":" not in line.split('"')[-1]:
             in_note = True
         elif line and not line.startswith("'") and not re.match(r"(floating )?note\b", line):
             out.append(line)
     return out
 
 
-NOTHING = ":(nothing);"  # an empty case. Without a box its label would cover the line next to it
+NOTHING = ":(go on below);"  # an empty case. Without a box its label would cover the line next to it
 FLOW_LINES = (
     (r"if \((.*)\) then \(yes\)", "if"), (r"else \(no\)", "else"), (r"endif", "endif"),
     (r"while \((.*)\) is \(yes\)", "while"), (r"endwhile \(no\)", "endwhile"),
@@ -303,7 +334,7 @@ def drawn_flows(text):
                 break
         else:
             if line not in ("start", "stop", "detach", "}") and not re.match(
-                    r"@|title|!|skinparam|caption|footer|legend|endlegend", line):
+                    r"@|title|!|skinparam|caption|footer", line):
                 raise ValueError("this line cannot be compared with the code: " + line)
     return found
 
@@ -322,6 +353,8 @@ def drawn_states(text, name):
             if source != "[*]" and not function:
                 problems.append("no function on the arrow: " + line)
             changes.add(("[*]" if source == "[*]" else function, target))
+    # In the legend: "giveUp(): from ... to IDLE", for changes that would only make the picture unreadable.
+    changes |= set(re.findall(r"^\s*(\w+)\(\): from .*? to (\w+)", text, re.M))
     return states, changes, problems
 
 
@@ -405,12 +438,44 @@ def compare_sets(what, drawn, code):
            ["%s only in the code: %s" % (what, show(x)) for x in sorted(code - drawn, key=str)]
 
 
+def compare_values(text):
+    values = constants()
+    lines = re.findall(r"^!\$([A-Z]\w*) = (\S+)$", text, re.M)
+    return len(lines), ["%s is %s in the diagram and %s in the code" % (name, value, values.get(name, "unknown"))
+                        for name, value in lines if str(values.get(name)) != value]
+
+
+def compare_facts(text):
+    """Frames written as "NAME (0x100)", with their bytes after it, and the names of states."""
+    values, tested, problems, count = constants(), tested_frames(), [], 0
+    for name, number, data in re.findall(r"(\w+) \(0x([0-9A-F]{3})\)(?: ((?:[0-9A-F]{2}\b ?)+))?", text):
+        count += 1 + bool(data)
+        if values.get("ID_" + name) != int(number, 16):
+            problems.append("%s does not have CAN ID 0x%s in the code" % (name, number))
+        if data and (int(number, 16), tuple(int(b, 16) for b in data.split())) not in tested:
+            problems.append("frame %s %s is not in %s" % (name, data.strip(), os.path.basename(TEST_FRAMES)))
+    drawn = set(re.findall(r" as ((?:WORK|STATE)_\w+)", text))
+    if drawn:
+        work = re.search(r"enum Work[^{]*\{([^}]*)\}", read(os.path.join(WP3, "program", "uno_node.h"))).group(1)
+        names = {n.strip() for n in work.split(",")} | {n for n in values if n.startswith("STATE_")}
+        count += len(names)
+        problems += compare_sets("state", drawn, names)
+    return count, problems
+
+
 def check(path, bodies, drawn_functions):
     """(number of things compared, problems) for one diagram."""
-    text = read(path)
-    m = re.search(r"^' check: (modules|states (\w+)|flow)$", text, re.M)
+    count, problems = compare_values(read(path))
+    more, others = check_kind(read(path), bodies, drawn_functions)
+    return count + more, problems + others
+
+
+def check_kind(text, bodies, drawn_functions):
+    m = re.search(r"^' check: (modules|states (\w+)|flow|facts)$", text, re.M)
     if not m:
         return 0, ["no line that starts with \"' check:\""]
+    if m.group(1) == "facts":
+        return compare_facts(text)
     if m.group(1) == "flow":
         flows, problems = drawn_flows(text), []
         for name, steps in flows.items():
@@ -440,7 +505,7 @@ def show(name):
         print("\n".join("%s --> %s" % a for a in sorted(arrows)))
     elif name == "undrawn":
         drawn = set()
-        for path in glob.glob(os.path.join(ROOT, "design", "*.puml")):
+        for path in diagram_files():
             if re.search(r"^' check: flow$", read(path), re.M):
                 drawn |= set(drawn_flows(read(path)))
         print("\n".join(sorted(set(function_bodies()) - drawn)))
@@ -467,7 +532,7 @@ def main():
     if len(sys.argv) != 1:
         sys.exit(__doc__)
     bodies, drawn, total, bad = function_bodies(), set(), 0, 0
-    diagrams = sorted(glob.glob(os.path.join(ROOT, "design", "*.puml")))
+    diagrams = diagram_files()
     for path in diagrams:
         try:
             count, problems = check(path, bodies, drawn)

@@ -1,0 +1,43 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: facts
+title C. A saved command, and what happens with it after a restart
+!pragma layout smetana
+skinparam nodesep 40
+skinparam ranksep 45
+
+state "In the EEPROM: how far is the command? (WP4, Lucho)" as MEMORY #F4FAF4 {
+  state "**EMPTY**" as STATE_EMPTY : No command yet\n//After a restart: wait//
+  state "**STORED**" as STATE_STORED : "I promised to do this"\n//After a restart: do it//
+  state "**PROCESSING**" as STATE_PROCESSING : "I started"\n//After a restart: do it again.//\n//Twice ON is still ON//
+  state "**COMPLETED**" as STATE_COMPLETED : "Done", with the result\n//After a restart: do not repeat,//\n//give the result when asked (P-32)//
+  state "**FAILED**" as STATE_FAILED : "It went wrong", with the error\n//After a restart: do not repeat,//\n//give the result when asked (P-32)//
+  STATE_EMPTY --> STATE_STORED : command saved
+  STATE_STORED --> STATE_PROCESSING : "started" saved
+  STATE_PROCESSING --> STATE_COMPLETED : result saved:\nsuccess
+  STATE_PROCESSING --> STATE_FAILED : result saved:\nfailure
+}
+
+state "In the program: what is the next step? (WP3, Abhi)" as PROGRAM #F3F6FC {
+  state "**Nothing to do**" as WORK_NONE : Receive frames,\nsend reports
+  state "**Save**" as WORK_OFFER : Lucho's code: new, repeated\nor refused? Save a new one
+  state "**Fetch**" as WORK_FETCH : Read the command back,\nsave "started"
+  state "**Carry out**" as WORK_EXECUTE : Do it, save the result,\nthen send it
+  [*] --> WORK_FETCH : after every restart
+  WORK_NONE --> WORK_OFFER : a message\nis complete
+  WORK_OFFER --> WORK_FETCH : new: send ACK_STORED.\nAlso: repeated, but\nnot finished
+  WORK_FETCH --> WORK_EXECUTE : command\nis good
+  WORK_EXECUTE --> WORK_NONE : finished, or\nmemory error
+  WORK_OFFER --> WORK_NONE : refused, or\nrepeated and finished
+  WORK_FETCH --> WORK_NONE : no command,\nor memory error
+}
+
+legend bottom
+  A newer command is accepted only from EMPTY, COMPLETED or FAILED. It then becomes STORED and replaces the old one.
+  The Uno receives nothing during Save, Fetch and Carry out. Each of the three is one turn of the main loop.
+  If the power fails while a state is being saved, the previous state is still there: each save goes to the other of two places.
+  ICD 3.3 and 3.4, WP4 page 2 to 5  |  Requirements SYS-18 to 21  |  Tests V-12 to V-14, V-17, V-25
+  **Status:** restart after STORED and during PROCESSING passed on the real Uno over USB. The rest passed on a computer.
+endlegend
+@enduml

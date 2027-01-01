@@ -1,0 +1,56 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: facts
+title B. One command from the STM32 to its result: "switch output 0 ON"
+!$SEGMENT_ACK_MS = 250
+!$MESSAGE_ACK_MS = 2000
+!$MAX_ATTEMPTS = 4
+!$s2 = $MESSAGE_ACK_MS / 1000
+hide footbox
+skinparam sequenceMessageAlign left
+participant "STM32" as S #White
+participant "Arduino Uno R3" as U #C8E6C9
+database "EEPROM" as E #C8E6C9
+
+== 1. The command arrives in pieces, and each piece is confirmed ==
+S -> U : TC_START (0x100) 01 01 03 00 03 01 DE A2
+note right : "Message 01 comes: 3 bytes, 1 piece, CRC DE A2"
+U -> S : ACK (0x110) 01 FF 00
+S -> U : TC_DATA (0x101) 01 00 00 1E 00 00 10 07
+note right : Each byte travels as 2 bytes that can repair\none wrong bit. Here: 03 00 01 = output 0 ON
+U -> S : ACK (0x110) 01 00 00
+
+== 2. Save first, then promise ==
+U -> U : Is the CRC right? Is the command allowed?
+U -> E : save the command: STORED,\nread it back and compare
+U -> S : ACK_STORED (0x113) 01 00 00
+note right : "I have it, also after a power cut."\nIt does not say that the command is done
+
+== 3. Carry it out ==
+U -> E : read it again, save "started": PROCESSING
+U -> U : pin D4 goes ON
+U -> E : save the result: COMPLETED
+U -> S : TC_RESULT (0x112) 01 00 00
+note right : "Done, with success"
+
+== 4. The full result goes back in the same way ==
+U -> S : TM_START (0x212) 01 01 03 00 04 02 46 45
+S -> U : TM_ACK (0x120) 01 FF 00
+U -> S : TM_DATA (0x213) 01 00 00 00 00 1E 00 00
+S -> U : TM_ACK (0x120) 01 00 00
+U -> S : TM_DATA (0x213) 01 01 10 07
+S -> U : TM_ACK (0x120) 01 01 00
+S -> U : TM_ACK (0x120) 01 FE 00
+note right : The STM32 has checked and saved the result:\n00 03 00 01 = success, output 0 ON
+
+legend bottom
+  Above an arrow: name and CAN ID of the frame, then its bytes (hexadecimal). The first byte is the message number 01,
+  except in the START frames, where it is the second. FF = the START frame, FE = the complete message.
+  **Time limits:** no ACK for a piece in $SEGMENT_ACK_MS ms: send it again. No ACK_STORED or final TM_ACK in $s2 s: send the whole
+  message again. At most $MAX_ATTEMPTS attempts.
+  ICD 3.3, 3.5 and 3.6 (reference A)  |  Requirements SYS-05 to 12, 15, 18 to 20  |  Test V-01
+  **Status:** the bytes are checked in the computer tests. SET_OUTPUT passed on the real Uno over USB, with a
+  stand-in for the STM32. Not run on a real CAN bus.
+endlegend
+@enduml

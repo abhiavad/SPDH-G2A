@@ -2,7 +2,7 @@
 ' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: modules
-title The files of the real program, and who includes whom
+title The files of the program, and who includes whom
 !pragma layout smetana
 left to right direction
 hide circle
@@ -41,7 +41,7 @@ package "WP3, Abhi: program/" {
     error()
     toByte()
   }
-  class fault_hook {
+  class "fault_hook\nonly for fault tests" as fault_hook {
     arm()
     armByDigit()
     onReceive()
@@ -107,7 +107,7 @@ package "WP3, Abhi: program/" {
   }
   class uno_node {
     begin()
-    faults()
+    faults() only for fault tests
     poll()
   }
   class wp3_config
@@ -198,5 +198,5 @@ uno_node --> tm_sender
 wp4_store --> can_frame
 wp4_store --> interfaces
 
-caption Arrows to icd and wp3_config are left out, because most files use them. The USB tests are not drawn.
+caption Arrows to icd and wp3_config are left out, because most files use them. The USB tests are not drawn.\nfault_hook is left out of the real program (P-10). The system around it: explain/A_system
 @enduml

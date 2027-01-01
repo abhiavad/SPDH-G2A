@@ -3,11 +3,17 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title How a command is carried out
+caption ICD 3.4  |  Requirements SYS-13 to 15  |  Tests V-01
 
 
 ' command_executor.cpp
 partition "CommandExecutor::execute()" {
 start
+note right
+Returns the number of result bytes. Byte 0 is the
+result code, byte 1 the command. PING has only these 2.
+Next: 20_read_commands
+end note
   :result[0] = RESULT_SUCCESS;
   if (command.type == TYPE_TEST_DATA) then (yes)
     :return testData(command, result);
@@ -38,24 +44,12 @@ start
 }
 
 ' command_executor.cpp
-partition "CommandExecutor::getStatus()" {
-start
-note right
-The command that is being carried out
-is not counted as pending
-end note
-  :pending = store_.pendingRecords();
-  :r[2] = telemetry_.health();
-  :r[3] = telemetry_.flags();
-  :put16(&r[4], telemetry_.uptimeSeconds());
-  :put16(&r[6], pending > 0 ? pending - 1 : 0);
-  :return 8;
-  detach
-}
-
-' command_executor.cpp
 partition "CommandExecutor::setOutput()" {
 start
+note right
+4 bytes: result code, command, output, state.
+3 bytes after a failure: the last is the error
+end note
   if (!output_.set(p[2])) then (yes)
     :diagnostics_.error(ERR_EXECUTION);
     :return failed(RESULT_EXEC_FAILED, ERR_EXECUTION, r);
@@ -70,6 +64,9 @@ start
 ' board/output_pin.h
 partition "OutputPin::set()" {
 start
+note right
+The pin is not measured
+end note
   :digitalWrite(pin_, state == OUTPUT_ON ? HIGH : LOW);
   :state_ = state;
   :return true;
@@ -80,7 +77,7 @@ start
 partition "CommandExecutor::begin()" {
 start
 note right
-After a restart
+After a restart: OFF (P-05)
 end note
   if (!output_.set(OUTPUT_AFTER_RESET)) then (yes)
     :diagnostics_.error(ERR_EXECUTION);

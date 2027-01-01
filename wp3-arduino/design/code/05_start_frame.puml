@@ -3,12 +3,15 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title TC_START: the announcement of a message
+caption ICD 3.3  |  Requirements SYS-10 to 12  |  Tests V-03, V-04
 
 
 ' tc_receiver.cpp
 partition "TcReceiver::onStart()" {
 start
 note right
+A different START during a message
+gets NACK 07, busy (P-12).
 Next: 06_data_frame
 end note
   if (frame.dlc < DATA_HEADER) then (yes)
@@ -62,7 +65,8 @@ stop
 partition "TcReceiver::nack()" {
 start
 note right
-Every refusal passes here
+Every refusal by the receiver
+passes here
 end note
   :diagnostics_.error(error);
   :replies.add(makeReply(ID_NACK, msgId, seq, error));

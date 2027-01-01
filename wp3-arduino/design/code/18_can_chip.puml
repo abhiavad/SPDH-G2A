@@ -2,14 +2,16 @@
 ' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
-title The connection to the CAN chip
+title The connection to the CAN chip, not tested on a real one yet
+caption ICD 3.1  |  Requirements SYS-03, 04  |  Tests V-08, V-21, V-22
 
 
 ' board/can_adafruit.cpp
 partition "CanAdafruit::begin()" {
 start
 note right
-chip_ is the Adafruit library
+chip_ is the Adafruit library.
+Values that are not filled in: P-02, P-03
 end note
   if (PIN_CAN_CS == PIN_NOT_SET || MCP2515_CLOCK_HZ == 0) then (yes)
     :return false;
@@ -45,6 +47,10 @@ start
 ' board/can_adafruit.cpp
 partition "CanAdafruit::send()" {
 start
+note right
+endPacket() may wait without a time limit.
+The watchdog has to cover that. Not tested
+end note
   :chip_.beginPacket(frame.id);
   while (i = 0; i < frame.dlc; i++) is (yes)
     :chip_.write(frame.data[i]);
@@ -58,8 +64,8 @@ start
 partition "readRegister()" {
 start
 note right
-The error counters. The library
-has no public function for them
+The error counters. The library has no
+public function for them (P-11)
 end note
   if (!READ_CAN_ERROR_COUNTERS) then (yes)
     :return 0;

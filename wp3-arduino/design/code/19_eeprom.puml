@@ -3,6 +3,7 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title The EEPROM functions that Lucho's code asks for
+caption WP4 page  |  Requirements SYS-18 to 20  |  Tests V-14
 
 
 ' board/uno_eeprom.h
@@ -74,6 +75,11 @@ end note
 ' board/uno_eeprom.h
 partition "UnoEeprom::prepare()" {
 start
+note right
+An EEPROM needs no erase.
+Not the same as letter p of the USB tests,
+which writes the first empty record
+end note
   :return slot <= COUNTER_SLOT_B;
   detach
 }

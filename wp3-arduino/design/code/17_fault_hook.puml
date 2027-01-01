@@ -2,14 +2,16 @@
 ' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
-title Faults that are made on purpose
+title Faults that are made on purpose, only for tests
+caption ICD 3.6  |  Requirements SYS-16, 17  |  Tests V-03 to V-07, V-15
 
 
 ' fault_hook.cpp
 partition "FaultHook::armByDigit()" {
 start
 note right
-A person types a digit
+A person types a digit.
+Not in the real program (P-10)
 end note
   switch (digit)
   case ('1')

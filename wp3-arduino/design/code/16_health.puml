@@ -3,11 +3,16 @@
 ' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
 ' check: flow
 title Health, flags and counters
+!$PEER_HEARTBEAT_MS = 3000
+caption ICD 3.3 and 3.4  |  Requirements SYS-13 to 15, 24, 25  |  Tests V-10, V-11
 
 
 ' telemetry.cpp
 partition "Telemetry::health()" {
 start
+note right
+When it is degraded or error: P-06
+end note
   if (store_.damaged()) then (yes)
     :return HEALTH_ERROR;
     detach
@@ -23,6 +28,9 @@ start
 ' telemetry.cpp
 partition "Telemetry::flags()" {
 start
+note right
+P-16, P-25 and P-26
+end note
   :value = FLAG_READY;
   if (receiver_.receiving()) then (yes)
     :value |= FLAG_RECEIVING;
@@ -41,7 +49,8 @@ start
 partition "Telemetry::checkPeer()" {
 start
 note right
-Is the STM32 silent?
+Is the STM32 silent
+for $PEER_HEARTBEAT_MS ms?
 end note
   if (peerMissing_ || nowMs_ - lastPeerMs_ < PEER_HEARTBEAT_MS) then (yes)
     :return;
@@ -67,7 +76,9 @@ stop
 partition "Diagnostics::error()" {
 start
 note right
-Every error passes here
+The last error in the reports. Two cases do not
+pass here: damaged storage at start-up (P-30),
+and a refused RESULT_REQ
 end note
   :lastError = code;
   if (code == ERR_CRC) then (yes)
@@ -82,6 +93,9 @@ stop
 ' diagnostics.h
 partition "Diagnostics::countsAsFaulty()" {
 start
+note right
+P-07
+end note
   switch (code)
   case (ERR_CRC, ERR_HAMMING, ERR_SEQUENCE, ERR_LENGTH, ERR_VERSION, ERR_FLAGS, ERR_COMMAND, ERR_CHARACTER, ERR_PARAMETER)
     :return true;

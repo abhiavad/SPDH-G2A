@@ -1,0 +1,53 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: facts
+title D. Three faults, and how the Uno recovers
+!$MESSAGE_ACK_MS = 2000
+!$WATCHDOG_TIME = 4
+!$s2 = $MESSAGE_ACK_MS / 1000
+hide footbox
+skinparam sequenceMessageAlign left
+participant "STM32" as S #White
+participant "Arduino Uno R3" as U #C8E6C9
+database "EEPROM" as E #C8E6C9
+
+== Fault 1: two bits change on the way. Text "A1bZ", message 02 ==
+S -[#C62828]x U : first piece, with 14 87 instead of 14 84
+U -> U : two wrong bits: cannot be repaired
+U -> S : NACK (0x111) 02 00 02
+note right : "Message 02, piece 00: error 02.\nSend that piece again"
+S -> U : TC_DATA (0x101) 02 00 14 84 13 04 06 18
+U -> S : ACK (0x110) 02 00 00
+note right #C8E6C9 : **Recovered.** Only one piece was sent again.\nOne wrong bit is repaired without a resend
+
+== Fault 2: the answer "saved" gets lost. Output 0 ON, message 01 ==
+U -> E : save the command: STORED
+U -[#C62828]x S : ACK_STORED gets lost
+U -> U : carries out the command, saves the result
+note over S : No ACK_STORED\nfor $s2 s: send again
+S -> U : TC_START (0x100) and TC_DATA (0x101) again, also message 01
+U -> U : same as the saved command,\nand that is finished: do nothing
+U -> S : ACK_STORED (0x113) 01 00 01
+note right : Last byte 01: "I already had it"
+U -> S : TC_RESULT (0x112) 01 00 00
+note right #C8E6C9 : **Recovered.** Saved once, carried out once
+
+== Fault 3: the Uno restarts during the work. Output 0 ON, message 01 ==
+U -> E : save "started": PROCESSING
+U -[#C62828]x U : power cut, or the program hangs for $WATCHDOG_TIME s
+U -> U : starts again, output 0 is OFF (P-05)
+E -> U : command 01 is PROCESSING
+U -> U : does it again: output 0 ON
+U -> E : save the result: COMPLETED
+U -> S : TC_RESULT (0x112) 01 00 00
+note right #C8E6C9 : **Recovered.** The STM32 does not have to send\nthe command again. ON twice is the same as once
+
+legend bottom
+  Red with a cross = the fault. Bytes are hexadecimal: message number, piece, then the answer or error code.
+  Left out: the other ACKs, and the full result after TC_RESULT. They are in diagram B.
+  ICD 3.3, 3.4 and 3.6  |  Requirements SYS-10 to 12, 16, 17, 21  |  Tests V-06, V-15, V-17
+  **Status:** these faults passed on the real Uno over USB, with a stand-in for the STM32 (1 and 2 with another
+  command). Not run on a real CAN bus.
+endlegend
+@enduml

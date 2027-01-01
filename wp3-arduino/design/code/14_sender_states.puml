@@ -1,0 +1,42 @@
+@startuml
+' Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
+' How diagrams and code are kept equal: "Working with the diagrams" in README.md.
+' check: states TmSender
+title States of TmSender: one result or housekeeping record to the STM32
+!pragma layout smetana
+skinparam nodesep 90
+skinparam ranksep 70
+!$SEGMENT_ACK_MS = 250
+!$MESSAGE_ACK_MS = 2000
+!$MAX_ATTEMPTS = 4
+caption ICD 3.1 and 3.3  |  Requirements SYS-10 to 12  |  Tests V-03, V-04, V-15, V-16
+
+state IDLE : Nothing to send
+state SEND : The next frame is ready
+state WAIT_SEGMENT : Waits for the TM_ACK of one frame
+state WAIT_MESSAGE : All frames accepted,\nwaits for the final TM_ACK
+state HOLD : The STM32 is busy or full, waits
+
+[*] --> IDLE
+IDLE --> SEND : start()
+SEND --> WAIT_SEGMENT : poll()\nthe frame goes out
+WAIT_SEGMENT --> SEND : onAck()\nnext frame
+WAIT_SEGMENT --> SEND : retrySegment()\nno answer in $SEGMENT_ACK_MS ms,\nor a NACK for this frame
+WAIT_SEGMENT --> WAIT_MESSAGE : onAck()\nit was the last frame
+WAIT_MESSAGE --> SEND : retryMessage()\nno answer in $MESSAGE_ACK_MS ms, or a NACK\nfor the whole message
+WAIT_SEGMENT --> HOLD : onNack()\nbusy or full
+WAIT_MESSAGE --> HOLD : onNack()\nbusy or full
+HOLD --> HOLD : onNack()\nbusy or full again: wait again
+HOLD --> SEND : retryMessage()\nafter $MESSAGE_ACK_MS ms
+WAIT_MESSAGE --> IDLE : onAck()\nfinal TM_ACK
+
+legend bottom
+  **Also possible, not drawn as arrows**
+  abort(): from every state to IDLE
+  start(): from every state to SEND, and replaces the running transfer
+  giveUp(): from the three waiting states to IDLE, after $MAX_ATTEMPTS attempts
+  onNack(): from the three waiting states to IDLE, for an error that may not be retried
+  onAck(): from WAIT_SEGMENT to IDLE, when the final TM_ACK comes while the last frame waits
+  retryMessage(): from WAIT_SEGMENT to SEND, after a NACK for the whole message
+endlegend
+@enduml
