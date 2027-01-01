@@ -14,12 +14,12 @@ Every value and rule in the code has its source next to it, in square brackets. 
 | `WP4` | WP4 - Memory management & FDIR (Lucho) | Project page, same date |
 | `INT` | Integration and verification | Project page, same date |
 | `ARCH` | Requirements & system architecture | Project page, same date |
-| `WP4-CODE` + file | Lucho's code, copied unchanged to `src/wp4/` | Commit in `src/wp4/SOURCE.txt` |
-| `WP2-CODE` + file | Jos's `codec.h` and `codec.cpp`, copied unchanged to `src/wp2/` | Commit in `src/wp2/SOURCE.txt` |
-| `WP4-README` | README in Lucho's folder `WP4-draft` | Commit b31d749 |
+| `WP4-CODE` + file | Lucho's code, copied unchanged to `src/wp4_lucho/` | Commit in `src/wp4_lucho/SOURCE.txt` |
+| `WP2-CODE` + file | Jos's `codec.h` and `codec.cpp`, copied unchanged to `src/wp2_jos/` | Commit in `src/wp2_jos/SOURCE.txt` |
+| `WP4-README` | README in Lucho's folder `WP4-draft` | Commit in `src/wp4_lucho/SOURCE.txt` |
 | `STM32` | Jos's `main.cpp` | `stm32-mbed/src/main.cpp` on `main` |
-| `LIB` + file | Adafruit MCP2515 0.2.1, CAN 0.2.3, BusIO 1.17.4 | `libraries/` |
-| `CORE` + file | Arduino AVR core 1.8.6 | Installed with the Arduino IDE |
+| `LIB` + file | The Adafruit libraries | `libraries/` |
+| `CORE` + file | Arduino AVR core | Installed with the Arduino IDE |
 | `AVRLIBC` + file | avr-libc, part of the Arduino compiler | Installed with the Arduino IDE |
 | `DS` + page | MCP2515 data sheet DS20001801K | See "Outside sources" |
 | `AVR` + page | ATmega328P data sheet (Atmel) | See "Outside sources" |

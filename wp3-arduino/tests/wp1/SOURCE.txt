@@ -1,6 +1,0 @@
-Unchanged copy of a teammate's code. Do not edit it: tools/take_updates.py replaces it.
-from: Simon (expected answers in the tests)
-branch: origin/main
-commit: b1d8b9c
-folder: gs
-fingerprint: 7f17f3a31566bbc2
