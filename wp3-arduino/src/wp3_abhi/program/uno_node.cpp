@@ -144,7 +144,7 @@ void UnoNode::answerResultRequest(uint8_t msgId) {
     if (error == icd::ERR_NONE) return returnResult(msgId, result, length, lastSeq);
     // [P-15] WP4 answers 0D while its memory is damaged. Why it is passed on: the ICD names only 07
     // and 16 for this request, and neither is true then.
-    send(makeReply(icd::ID_NACK, msgId, icd::SEQ_MESSAGE, error));
+    refuse(msgId, error);
 }
 
 // ==========================================================
@@ -168,8 +168,7 @@ void UnoNode::offerCommand() {
     const Answer answer = store_.offer(receiver_.type(), msgId, receiver_.payload(), receiver_.length());
     if (!answer.ack) {
         // [ICD 3.4 "Before a command is accepted, report a problem with NACK where appropriate."]
-        diagnostics_.error(answer.code);
-        send(makeReply(icd::ID_NACK, msgId, icd::SEQ_MESSAGE, answer.code));
+        refuse(msgId, answer.code);
         return;
     }
     if (answer.code == icd::REPLY_NEW) {
@@ -235,6 +234,13 @@ void UnoNode::startHousekeeping() {
     uint8_t record[icd::HOUSEKEEPING_SIZE];
     telemetry_.housekeeping(record);
     sender_.start(icd::TYPE_TM, icd::MSG_ID_HOUSEKEEPING, record, sizeof(record));
+}
+
+// Every refusal that does not come from tc_receiver. [P-33] The error is also the "last error" of the
+// reports, for a refused RESULT_REQ too. Why: [ICD 3.4 "LAST_ERROR | Most recent error code"].
+void UnoNode::refuse(uint8_t msgId, uint8_t error) {
+    diagnostics_.error(error);
+    send(makeReply(icd::ID_NACK, msgId, icd::SEQ_MESSAGE, error));
 }
 
 // [OWN] The only way out for a frame, so that a fault can be injected in one place.

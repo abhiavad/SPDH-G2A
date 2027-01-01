@@ -18,8 +18,7 @@ end note
   :work_ = WORK_NONE;
   :answer = store_.offer(receiver_.type(), msgId, receiver_.payload(), receiver_.length());
   if (!answer.ack) then (yes)
-    :diagnostics_.error(answer.code);
-    :send(makeReply(ID_NACK, msgId, SEQ_MESSAGE, answer.code));
+    :refuse(msgId, answer.code);
     :return;
     detach
   endif

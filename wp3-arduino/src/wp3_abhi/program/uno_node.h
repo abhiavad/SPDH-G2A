@@ -60,6 +60,7 @@ private:
 
     void returnResult(uint8_t msgId, const uint8_t* result, uint8_t length, uint8_t lastSeq);
     void startHousekeeping();
+    void refuse(uint8_t msgId, uint8_t error);
     void send(const CanFrame& frame);
 
     // Connections

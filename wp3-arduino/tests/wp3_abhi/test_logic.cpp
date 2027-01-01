@@ -137,6 +137,7 @@ static void testStoreAnswers() {
     c.give(START_A); c.give(DATA_A, 40);
     CHECK(count(c.sent(), 0x112) == 0);
     c.give(frameOf(0x103, {1})); CHECK(has(c.sent(), 0x111, {1, 0xFE, 7}));     // busy
+    c.give(frameOf(0x102, {})); s = c.sent(); CHECK(!s.empty() && s[0].data[2] == 7);  // P-33: 0D before
 }
 
 static void testRecoveryAfterReset() {

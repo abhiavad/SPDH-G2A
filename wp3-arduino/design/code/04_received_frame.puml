@@ -94,7 +94,7 @@ end note
     :return returnResult(msgId, result, length, lastSeq);
     detach
   endif
-  :send(makeReply(ID_NACK, msgId, SEQ_MESSAGE, error));
+  :refuse(msgId, error);
 stop
 }
 

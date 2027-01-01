@@ -191,6 +191,7 @@ No project document settles these, or two documents differ. The number stands in
 | P-30 | Storage damaged or not prepared at start-up: what "last error" says | It stays `00` until a command arrives. Health already says "error" | Abhi and Jos | `setup()`, `UnoNode::begin()` |
 | P-31 | What "4 attempts in total" means for a result of several frames | 4 per frame and 4 per message. In the worst case `TM_START` goes out 16 times | Jos and Abhi | `retrySegment()` and `retryMessage()` in `tm_sender.cpp` |
 | P-32 | Restart when the last command was already finished. The ICD says "Return the saved result" | The result is sent when the STM32 asks for it, not by itself | Jos and Abhi | `UnoNode::begin()`, `Wp4Store::begin()` |
+| P-33 | A refused RESULT_REQ: is it the "last error" in the reports? | Yes, like every other NACK | Jos and Abhi | `UnoNode::refuse()` |
 
 **Two limits of the Adafruit library to test first with the module**
 
@@ -210,7 +211,7 @@ Needs `g++` and Python. Run `sh tests/run_tests.sh`, on Windows in Git Bash. Wit
 | `test_codec` | 67792 checks, 0 different | Jos's code against Simon's, for every codeword with one and two wrong bits |
 | Lucho's own tests | 85837 checks, 0 wrong | His storage code |
 | One module at a time (`modules/`) | `can_frame` 13, `diagnostics` 11, `command_check` 24, `tc_receiver` 19, `tm_sender` 28, `send_queue` 9, `telemetry` 16, `command_executor` 7, `fault_hook` 24, `wp4_store` 18 checks, 0 failed | Each module with only the modules below it. A module that needs a higher one does not build |
-| `test_logic` | 95 checks, 0 failed | The program without hardware: the reference frames A, B and C of the ICD, errors, timeouts, retries, a blocked bus |
+| `test_logic` | 96 checks, 0 failed | The program without hardware: the reference frames A, B and C of the ICD, errors, timeouts, retries, a blocked bus |
 | `test_storage` | 64 checks, 0 failed | The program with Lucho's code: a restart in every state, a power cut after every written byte, damaged memory |
 | `test_usb_tests` | 20 checks, 0 failed | The USB tests themselves, with an EEPROM as slow as the real one |
 | `test_real_program` | 36 and 6 checks, 0 failed | The whole sketch and the CAN check, with the real library and a simulated MCP2515 |
