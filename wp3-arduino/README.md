@@ -14,7 +14,7 @@ The Uno receives telecommands from the STM32 over CAN, repairs or refuses damage
 
 ## Status
 
-- **Tested:** on a computer, on a simulated Uno processor and on a real Uno R3 over USB. The program has not changed since that test (v1.0).
+- **Tested:** on a computer, on a simulated Uno processor and on a real Uno R3 over USB. The program has not changed since that test (commit `c41c9fe`).
 - **Not tested yet:** everything on a real CAN bus. The CAN module is not there yet (P-02).
 - **Not final:** Lucho's WP4 code is a draft, and the open points below need a decision.
 
@@ -256,9 +256,12 @@ Not done yet. Wiring for a loose MCP2515 module with TJA1050. Source: DomoticX; 
 
 ## Versions
 
-- **1.2:** every function that decides something is drawn, and the check names any that is not. Result of the USB tests with v1.0 added. No change in the program.
-- **1.1:** diagrams in `design/`, and a script that compares them with the code. No change in the program.
-- **1.0:** one folder per person and per job. The three separate test sketches became part of the main sketch (`WP3_BUILD`), so nothing is copied twice. Values, counters and record types that Lucho's code already has are taken from it. Simon's code is read from `gs/`. CAN starts before the storage. No change in what goes over the bus.
+- **1.0:** the version that all further work builds on.
+  - One folder per person and per job. The three separate test sketches became part of the main sketch (`WP3_BUILD`), so nothing is copied twice.
+  - Values, counters and record types that Lucho's code already has are taken from it. Simon's code is read from `gs/`.
+  - CAN starts before the storage. No change in what goes over the bus.
+  - Diagrams in `design/`: every function that decides something is drawn, and a script compares them with the code.
+  - Made in three commits, whose messages still say v1.0 (`c41c9fe`), v1.1 (`52f9f2e`) and v1.2 (`5ddd0fb`). The program is the same in all three. The tests on the real Uno ran on `c41c9fe`.
 - **0.9:** documents rewritten for the reader of this repository. No change in the program.
 - **0.8:** not published. Jos's codec is checked against Simon's, and Lucho's `putNumber()` and `crc16()` replace our own functions. The update script also takes Simon's code and works without `g++`. Watchdog time confirmed by measurement. `ORIGIN.md` added. No change in what the board sends.
 - **0.7:** Jos's CRC-16 and Hamming code replaces our own. Update script.
