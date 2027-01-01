@@ -78,7 +78,7 @@ void setup() {
     Serial.println(F("Storage is damaged or not prepared. See \"On the Uno\" in README.md."));
   }
 #if WP3_USB_TEST
-  can.connect(node.faults(), eeprom);
+  can.connect(node.faults(), eeprom, monitor);
 #endif
   node.begin(millis());
 #endif

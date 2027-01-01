@@ -111,6 +111,16 @@ end note
 stop
 }
 
+' board/serial_monitor.h
+partition "SerialMonitor::quiet()" {
+start
+note right
+Only the USB tests ask this
+end note
+  :return count_ == 0 && line_ == RECEIVED;
+  detach
+}
+
 ' board/serial_text.cpp
 partition "printFrame()" {
 start

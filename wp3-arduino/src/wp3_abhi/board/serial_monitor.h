@@ -26,6 +26,7 @@ public:
 
     void add(const ProblemReport& report) override;
     void printLine(const Diagnostics& totals);  // once per loop: at most one line
+    bool quiet() const { return count_ == 0 && line_ == RECEIVED; }  // everything is printed
 
 private:
     // The lines of one report, then the two lines with the totals.

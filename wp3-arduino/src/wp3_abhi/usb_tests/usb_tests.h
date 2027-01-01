@@ -18,6 +18,7 @@
  */
 #pragma once
 #include <Arduino.h>
+#include "../board/serial_monitor.h"
 #include "../program/fault_hook.h"
 #include "stm32_partner.h"
 
@@ -26,7 +27,11 @@ public:
     UsbTests();
 
     bool begin();  // prints the letters
-    void connect(FaultHook& faults, Memory& memory) { faults_ = &faults; memory_ = &memory; }
+    void connect(FaultHook& faults, Memory& memory, const SerialMonitor& monitor) {
+        faults_ = &faults;
+        memory_ = &memory;
+        monitor_ = &monitor;
+    }
     void poll(uint32_t nowMs);  // once per loop, before the program
     void loopTook(uint32_t ms) { if (ms > longestLoop_) longestLoop_ = ms; }
 
@@ -55,6 +60,7 @@ private:
     void makeFault(char fault);
     uint8_t fillPayload(Message message);  // returns the length
     void finishTest(bool ok);
+    void showResult();
     bool resultIsRight() const;
 
     // From Stm32Partner
@@ -66,6 +72,7 @@ private:
 
     FaultHook* faults_;
     Memory*    memory_;
+    const SerialMonitor* monitor_;
     uint32_t   longestLoop_;
     bool       showFrames_;
     Freeze     freeze_;
@@ -73,6 +80,8 @@ private:
     // The running test
     Test     test_;
     bool     running_;
+    bool     finished_;  // the result waits until the program has told about its frames
+    bool     ok_;
     uint8_t  number_;  // 0 = no series running
     uint8_t  passed_;
     uint32_t testMs_;  // start of this test

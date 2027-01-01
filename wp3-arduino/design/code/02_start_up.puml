@@ -39,7 +39,7 @@ end note
       :Serial.println(F("Storage is damaged or not prepared. See \"On the Uno\" in README.md."));
     endif
     if (WP3_USB_TEST is on) then (yes)
-      :can.connect(node.faults(), eeprom);
+      :can.connect(node.faults(), eeprom, monitor);
     endif
     :node.begin(millis());
   endif

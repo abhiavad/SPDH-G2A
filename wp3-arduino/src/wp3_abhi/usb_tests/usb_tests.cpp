@@ -54,8 +54,8 @@ UsbTests::Test UsbTests::testNumber(uint8_t number) {
 // ==========================================================
 
 UsbTests::UsbTests()
-    : faults_(0), memory_(0), longestLoop_(0), showFrames_(false), freeze_(NO_FREEZE), test_(),
-      running_(false), number_(0), passed_(0), testMs_(0) {}
+    : faults_(0), memory_(0), monitor_(0), longestLoop_(0), showFrames_(false), freeze_(NO_FREEZE), test_(),
+      running_(false), finished_(false), ok_(false), number_(0), passed_(0), testMs_(0) {}
 
 static void help() {
     Serial.println(F("USB tests. No CAN is used. Type one letter and press Enter:"));
@@ -202,15 +202,20 @@ void UsbTests::makeFault(char fault) {
 
 void UsbTests::finishTest(bool ok) {
     stop();
-    running_ = false;
-    const bool right = ok && events_ == test_.events && lastNack_ == test_.nack;
+    finished_ = true;
+    ok_ = ok;
+}
+
+void UsbTests::showResult() {
+    finished_ = running_ = false;
+    const bool right = ok_ && events_ == test_.events && lastNack_ == test_.nack;
     printResult(test_.name, right);
     if (!right) {
         Serial.print(F("      NACK "));
         Serial.print(lastNack_, HEX);
         Serial.print(F(", events "));
         Serial.print(events_, HEX);
-        Serial.println(ok ? F("") : F(", no right answer"));
+        Serial.println(ok_ ? F("") : F(", no right answer"));
     }
     if (number_ == 0) return;
     if (right) passed_++;
@@ -228,7 +233,8 @@ void UsbTests::poll(uint32_t nowMs) {
     checkTimeouts(nowMs);
     readLetter();
     // Longer than every wait of the ICD together in one test.
-    if (running_ && nowMs - testMs_ > 8000) finishTest(false);
+    if (running_ && !finished_ && nowMs - testMs_ > 8000) finishTest(false);
+    if (finished_ && monitor_->quiet()) showResult();
 }
 
 // ==========================================================

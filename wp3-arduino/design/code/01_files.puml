@@ -146,6 +146,7 @@ package "WP3, Abhi: board/" {
   class serial_monitor {
     add()
     printLine()
+    quiet()
   }
   class serial_text {
     printByte()
