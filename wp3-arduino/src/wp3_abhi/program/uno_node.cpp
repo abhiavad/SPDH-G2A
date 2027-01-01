@@ -13,6 +13,9 @@ void UnoNode::begin(uint32_t nowMs) {
     queue_.begin(nowMs);
     telemetry_.begin(nowMs);
     executor_.begin();
+    // [P-30] Damaged or not prepared storage is an error before the first command arrives.
+    // Why: [ICD 3.4 "LAST_ERROR | Most recent error code"]. Health says "error" from here too.
+    if (store_.damaged()) diagnostics_.error(icd::ERR_STORAGE);
     // A command that was saved before the reset is executed now:
     // [ICD 3.4 "Check the record, then execute the command"]. WP4 decides whether there is one.
     work_ = WORK_FETCH;

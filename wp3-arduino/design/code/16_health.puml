@@ -76,8 +76,8 @@ stop
 partition "Diagnostics::error()" {
 start
 note right
-The last error in the reports. One case does not
-pass here: damaged storage at start-up (P-30)
+Every error passes here.
+It is the last error in the reports
 end note
   :lastError = code;
   if (code == ERR_CRC) then (yes)

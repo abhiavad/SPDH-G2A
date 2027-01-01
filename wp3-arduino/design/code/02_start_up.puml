@@ -51,12 +51,16 @@ partition "UnoNode::begin()" {
 start
 note right
 Starts with a command that was
-saved before the restart
+saved before the restart.
+Damaged storage is an error at once (P-30)
 end note
   :nowMs_ = lastHeartbeatMs_ = lastHousekeepingMs_ = nowMs;
   :queue_.begin(nowMs);
   :telemetry_.begin(nowMs);
   :executor_.begin();
+  if (store_.damaged()) then (yes)
+    :diagnostics_.error(ERR_STORAGE);
+  endif
   :work_ = WORK_FETCH;
 stop
 }

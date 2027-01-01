@@ -79,6 +79,9 @@ static void testRestartStates() {
 static void testFailures() {
     { FakeMemory m(false); Uno n(m);             // never provisioned
       CHECK(!n.ok && n.store.damaged() && n.store.lastMsgId() == 0xFF);
+      n.give(frameOf(0x102, {}));                // P-30: the reason is known before any command
+      for (auto& f : n.log) if (f.id == 0x210) CHECK(f.data[0] == 2 && f.data[2] == 0x0D);
+      CHECK(n.count(0x210) == 1);
       n.command(1, 1, ON);
       CHECK(n.has(0x111, {1, 0xFE, 0x0D}) && n.out.state == 0);
       n.ask(1); CHECK(n.has(0x111, {1, 0xFE, 0x0D})); }
