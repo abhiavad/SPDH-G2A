@@ -2,44 +2,9 @@
 // Computer tests for WP3. Expected bytes are copied from ICD v1.0, sections 3.3 to 3.6.
 // Lucho's storage is replaced by a stand-in here: test_storage.cpp uses his real code.
 #include "check.h"
-#include "stand_ins.h"
+#include "program_bench.h"
 #include "../../src/wp3_abhi/program/command_check.h"
 #include "simon_reference.h"  // made by check_with_simon.py
-
-// Stand-in for WP4. It holds one record and answers what the test scripts. It is not
-// a copy of Lucho's rules and must not be used on the board.
-struct FakeStore : CommandStore {
-    Answer next = {true, 0};
-    Record cmd{}; bool pending = false, have = false, done = false, saveWorks = true, fault = false;
-    Bytes result; Counters wp4{}; int offers = 0;
-    Answer offer(uint8_t t, uint8_t id, const uint8_t* p, uint8_t n) override {
-        offers++;
-        if (next.ack && next.code == 0) {
-            cmd.type = t; cmd.id = id; cmd.payloadLength = n; memcpy(cmd.payload, p, n);
-            pending = have = true; done = false;
-        }
-        return next;
-    }
-    Pending takePending(Record& c) override {
-        if (fault) return FAULT;
-        if (!pending) return NOTHING;
-        c = cmd; pending = false; return READY;
-    }
-    bool saveResult(uint8_t, const uint8_t* r, uint8_t n) override {
-        if (!saveWorks) return false;
-        result.assign(r, r + n); done = true; return true;
-    }
-    uint8_t findResult(uint8_t id, uint8_t* r, uint8_t& n, uint8_t& last) override {
-        if (!have || id != cmd.id) return ERR_UNKNOWN_ID;
-        if (!done) return ERR_BUSY;
-        memcpy(r, result.data(), result.size()); n = (uint8_t)result.size();
-        last = lastSegment(cmd.payloadLength); return ERR_NONE;
-    }
-    uint8_t lastMsgId() override { return have ? cmd.id : 0xFF; }
-    uint16_t pendingRecords() override { return have && !done ? 1 : 0; }
-    bool damaged() override { return fault; }
-    Counters& counters() override { return wp4; }
-};
 
 struct LogicBench : private FakeStore, Bench {
     FakeStore& store;
