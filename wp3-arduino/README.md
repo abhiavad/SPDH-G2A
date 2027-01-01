@@ -87,7 +87,7 @@ WP3 tasks: 1 MCP2515 setup, 2 CAN reception and reassembly, 3 Hamming, CRC and v
 
 | To change | Edit | Then |
 | --- | --- | --- |
-| A setting: crystal, pin, speed, time | `wp3_config.h` | Run the tests |
+| A setting: crystal, pin, speed | `wp3_config.h` | Run the tests |
 | An open rule | The place named in "Open points" | Run the tests |
 | A value of the ICD | The ICD first, then `icd.h`. If Lucho's `config.h` has it, he changes it | Run the tests. They compare with Simon |
 | Add a command | 1. `icd.h`: its code. 2. `checkCommand()`: may it be saved? 3. `execute()` in `command_executor.cpp`: what it does. 4. `test_command_check.cpp`, `test_command_executor.cpp` and the series in `usb_tests.cpp` | Run the tests. A command that is missing in step 2 is refused with NACK `06` |
@@ -186,7 +186,7 @@ No project document settles these, or two documents differ. The number stands in
 | P-25 | Status flag "ready" | Always set | Jos and Abhi | `flags()` in `telemetry.cpp` |
 | P-26 | Status flag "CAN error" | Set when the last frame could not be sent | Abhi | `flags()` in `telemetry.cpp` |
 | P-27 | RESULT_REQ while that result is already being sent | The transfer goes on | Jos and Abhi | `UnoNode::returnResult()` |
-| P-28 | Watchdog time | Confirmed by measuring on the real Uno | Abhi. Measure again when Lucho's save function changes | `WATCHDOG_TIME` |
+| P-28 | Watchdog time | Confirmed by measuring on the real Uno | Abhi. Measure again when Lucho's save function changes | `WATCHDOG_TIME` in `watchdog.h` |
 | P-29 | Which program is built | The real program. It must stay `0` in the version that is handed in | Abhi | `WP3_BUILD` |
 | P-30 | Storage damaged or not prepared at start-up: what "last error" says | It stays `00` until a command arrives. Health already says "error" | Abhi and Jos | `setup()`, `UnoNode::begin()` |
 | P-31 | What "4 attempts in total" means for a result of several frames | 4 per frame and 4 per message. In the worst case `TM_START` goes out 16 times | Jos and Abhi | `retrySegment()` and `retryMessage()` in `tm_sender.cpp` |

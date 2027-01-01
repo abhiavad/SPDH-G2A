@@ -244,7 +244,8 @@ def module_list():
 def constants():
     """{name: number} of the fixed values and settings. WDTO_4S counts as 4 (seconds)."""
     found = {}
-    for path in (WP4_VALUES, os.path.join(WP3, "program", "icd.h"), os.path.join(WP3, "program", "wp3_config.h")):
+    for path in (WP4_VALUES, os.path.join(WP3, "program", "icd.h"), os.path.join(WP3, "program", "wp3_config.h"),
+                 os.path.join(WP3, "board", "watchdog.h")):
         for name, value in re.findall(r"^const \w+ +(\w+)\s*= (?:WDTO_)?(\w+?)[LS]?;", without_comments(read(path)), re.M):
             if re.fullmatch(r"0x[0-9A-Fa-f]+|\d+", value):
                 found[name] = int(value, 0)

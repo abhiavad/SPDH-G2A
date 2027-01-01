@@ -15,8 +15,6 @@
  */
 #pragma once
 #include <stdint.h>
-#include <avr/io.h>
-#include <avr/wdt.h>
 #include "icd.h"
 
 // ==========================================================
@@ -92,17 +90,6 @@ const uint8_t TX_QUEUE_SIZE    = 8;
 // ACK of the last segment and a NACK for the whole message); the third place is spare.
 const uint8_t MIN_FREE_PLACES  = 3;
 static_assert(TX_QUEUE_SIZE >= MIN_FREE_PLACES, "the queue is smaller than the places it must keep free");
-
-// [P-28] The board restarts when one loop takes longer than 4 seconds.
-// Why: one loop does at most one storage step. The longest step is saving a result, which
-// WP4 tries three times [WP4-CODE config.h "const uint8_t SAVE_RESULT_ATTEMPTS = 3;"].
-// One try writes 136 bytes and the marker once more: 137 writes of 3.3 ms
-// [AVR p.25 "EEPROM write (from CPU) | 26,368 | 3.3ms"] = 0.45 s, so three tries take 1.4 s.
-// Measured by Abhi on the real Uno, 1 January 2027: 473 ms for the slowest save, so 1.42 s for
-// three, and 395 ms for the longest loop of the USB tests.
-// 4 s leaves a margin of more than two times. [AVRLIBC avr/wdt.h "#define WDTO_4S     8"]
-// Measure again when Lucho's save function changes. WDTO_8S is the longest time there is.
-const uint8_t WATCHDOG_TIME = WDTO_4S;
 
 // ==========================================================
 // CHOICES THAT THE DOCUMENTS LEAVE OPEN
