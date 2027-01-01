@@ -47,7 +47,7 @@ legend bottom
   Red with a cross = the fault. Bytes are hexadecimal: message number, piece, then the answer or error code.
   Left out: the other ACKs, and the full result after TC_RESULT. They are in diagram B.
   ICD 3.3, 3.4 and 3.6  |  Requirements SYS-10 to 12, 16, 17, 21  |  Tests V-06, V-15, V-17
-  **Status:** these faults passed on the real Uno over USB in version 1.0, with a stand-in for the STM32 (1 and 2 with another
+  **Status:** these faults passed on the real Uno over USB in version 1.5, with a stand-in for the STM32 (1 and 2 with another
   command). Not run on a real CAN bus.
 endlegend
 @enduml

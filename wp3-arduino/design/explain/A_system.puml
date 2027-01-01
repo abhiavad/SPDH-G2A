@@ -48,7 +48,7 @@ run -[dashed]-> out
 tx -[hidden]-> health
 
 legend bottom
-  |<#C8E6C9>  Green  | Ran on the real Uno R3 on 1 January 2027, over USB, in version 1.0. A small program on the same Uno played the STM32 |
+  |<#C8E6C9>  Green  | Ran on the real Uno R3 on 1 January 2027, over USB, in version 1.5. A small program on the same Uno played the STM32 |
   |<#FFF3C4>  Yellow, dashed  | Not tested on hardware yet: the CAN module, both links to the STM32, and the voltage on pin D$PIN_OUTPUT_0 |
   |  White  | Work of the others, not judged here |
   ICD 3.1  |  Requirements SYS-01, 03, 04, 13 to 15, 18 to 23  |  The complete chain is test V-01, not run yet

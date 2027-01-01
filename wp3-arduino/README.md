@@ -14,8 +14,8 @@ The Uno receives telecommands from the STM32 over CAN, repairs or refuses damage
 
 ## Status
 
-- **Tested:** on a computer. Version 1.0 (commit `c41c9fe`) also ran on a real Uno R3 over USB.
-- **Not tested on the Uno yet:** the changes of version 1.5. The USB tests have to run again.
+- **This is the frozen reference.** The program does not change any more on this branch. WP3 is built again from it, layer by layer, on the branch `wp3-layers`.
+- **Tested:** on a computer, and on a real Uno R3 over USB (version 1.5, commit `cb4efa7`, 1 January 2027).
 - **Not tested yet:** everything on a real CAN bus. The CAN module is not there yet (P-02).
 - **Not final:** Lucho's WP4 code is a draft, and the open points below need a decision.
 
@@ -266,12 +266,12 @@ Built with Arduino CLI and AVR core 1.8.6. In simavr 1.6, a simulated ATmega328P
 
 | Letter | What it does | Result on the real Uno R3, 1 January 2027 |
 | --- | --- | --- |
-| `c` | Checks Hamming and CRC-16 | 7 of 7 (v1.0) |
-| `s` | Shows the state of the storage | Ready (v1.0) |
+| `c` | Checks Hamming and CRC-16 | 7 of 7 (v1.5) |
+| `s` | Shows the state of the storage | Ready (v1.5) |
 | `p` | Prepares the storage. **Erases EEPROM addresses 0 to 287** | Done (v0.7) |
 | `t` | Measures the save times, then restarts. **Writes to the storage** | Passed: 473, 378 and 30 ms (v0.7) |
-| `a` | Runs the whole program through 23 tests. A small stand-in on the same Uno plays the STM32, and damages some of its frames on the way | 21 of 21, longest loop 395 ms (v1.0, which had 21 tests) |
-| `w`, `x` | Lets the program hang, before or after a command has started | The watchdog restarted the board and the saved command was finished, both times (v1.0) |
+| `a` | Runs the whole program through 23 tests. A small stand-in on the same Uno plays the STM32, and damages some of its frames on the way | 23 of 23, longest loop 396 ms (v1.5) |
+| `w`, `x` | Lets the program hang, before or after a command has started | The watchdog restarted the board and the saved command was finished, both times (v1.5) |
 | `v` | Shows every frame, or stops showing them | - |
 
 In v0.7, `p` and `t` were in a separate sketch with the same checks. They have not run on the real Uno since.
@@ -311,7 +311,7 @@ Not done yet. Wiring for a loose MCP2515 module with TJA1050. Source: DomoticX; 
 
 ## Versions
 
-- **1.5:** the Serial Monitor tells which received frames were damaged, what was repaired and what the STM32 was asked to send again. The tests let the STM32 send damaged frames. What goes over the bus changes in one place only, the "last error" in the reports: it now also names damaged storage from the start (P-30) and a refused RESULT_REQ (P-33). One place for the counters, one for the refusals of `uno_node`, and the watchdog time moved to `board/`.
+- **1.5, the frozen reference (tag `wp3-reference-v1.5`):** the Serial Monitor tells which received frames were damaged, what was repaired and what the STM32 was asked to send again. The tests let the STM32 send damaged frames. What goes over the bus changes in one place only, the "last error" in the reports: it now also names damaged storage from the start (P-30) and a refused RESULT_REQ (P-33). One place for the counters, one for the refusals of `uno_node`, and the watchdog time moved to `board/`.
 - **1.4:** every module that makes decisions is also tested on its own, in the order of the layers. No change in the program.
 - **1.3:** four diagrams that explain the design. Errors in the other diagrams corrected, and time limits, requirements, tests and open points added to them. P-30 to P-32 added. No change in the program.
 - **1.0:** the version that all further work builds on.
