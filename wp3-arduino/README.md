@@ -12,7 +12,7 @@ This is the one WP3 code base. It grows into the final version; there is no sepa
 
 ## Status
 
-**Written, and tested on a computer and on a simulated Uno processor. Nothing has run on real hardware.**
+**Written, and tested on a computer and on a simulated Uno processor. The three USB tests pass on a real Uno R3 (1 January 2027). Nothing has run on a real CAN bus yet.**
 
 - Next: the USB tests on the Uno, steps 1, 2 and 2b under "How to test". They need no CAN module.
 - The real program needs the CAN module and its crystal value (P-02).
