@@ -3,8 +3,6 @@
 // Lucho's storage is replaced by a stand-in here: test_storage.cpp uses his real code.
 #include "check.h"
 #include "program_bench.h"
-#include "../../src/wp3_abhi/program/command_check.h"
-#include "simon_reference.h"  // made by check_with_simon.py
 
 struct LogicBench : private FakeStore, Bench {
     FakeStore& store;
@@ -21,29 +19,6 @@ struct LogicBench : private FakeStore, Bench {
 
 static const CanFrame START_A = frameOf(0x100, {1, 1, 3, 0, 3, 1, 0xDE, 0xA2});
 static const CanFrame DATA_A = frameOf(0x101, {1, 0, 0, 0x1E, 0, 0, 0x10, 0x07});
-
-// Every answer and every result must be what Simon's simulated boards give:
-// check_command() and carry_out() in his fake_STM32.py. The commands come in the same order.
-static void testAgainstSimon() {
-    FakeCan can; FakeStore store; FakeOutput out;
-    Diagnostics diagnostics(store.counters()); TcReceiver receiver(diagnostics);
-    Telemetry telemetry(can, store, diagnostics, receiver);
-    CommandExecutor executor(out, store, diagnostics, telemetry);
-    telemetry.begin(0); executor.begin();
-    int otherAnswer = 0, otherResult = 0, executed = 0;
-    for (const SimonCommand& s : SIMON_COMMANDS) {
-        if (checkCommand(s.type, s.payload, s.length) != s.error) otherAnswer++;
-        if (s.error != 0) continue;
-        Record command{};
-        command.type = s.type; command.payloadLength = s.length;
-        memcpy(command.payload, s.payload, s.length);
-        uint8_t result[icd::MAX_RESULT];
-        const uint8_t n = executor.execute(command, result);
-        if (n != s.resultLength || memcmp(result, s.result, n) != 0) otherResult++;
-        executed++;
-    }
-    CHECK(otherAnswer == 0); CHECK(otherResult == 0); CHECK(executed > 60);
-}
 
 static void testReferenceA() {
     LogicBench b; b.boot(); b.run(2);
@@ -269,7 +244,7 @@ static void testBlockedBus() {
 }
 
 int main() {
-    testAgainstSimon(); testReferenceA(); testReferenceB(); testReferenceC();
+    testReferenceA(); testReferenceB(); testReferenceC();
     testReceptionErrors(); testStoreAnswers(); testRecoveryAfterReset(); testCommands();
     testHeartbeat(); testSenderRetries(); testFaultInjection(); testBlockedBus();
     return report("Program tests");

@@ -61,6 +61,7 @@ module tc_receiver      $P/tc_receiver.*
 module tm_sender        $P/tm_sender.*
 module send_queue       $P/send_queue.*
 module telemetry        $P/telemetry.*
+module command_executor $P/command_executor.*
 
 # WP3 as a whole: the logic alone, with Lucho's code, and then the sketch in its three builds.
 compile_and_run test_logic -Wshadow -DWP3_FAULT_INJECTION=1 $T/test_logic.cpp $PROGRAM

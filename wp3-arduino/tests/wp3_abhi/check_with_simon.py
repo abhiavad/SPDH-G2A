@@ -6,7 +6,7 @@ check_with_simon.py: compares WP3 with Simon's ground station code. Needs only P
 Usage, in the folder wp3-arduino:
     python tests/wp3_abhi/check_with_simon.py                 compare the fixed values
     python tests/wp3_abhi/check_with_simon.py --reference X   also write Simon's answers to the file
-                                                              X, for test_codec.cpp and test_logic.cpp
+                                                              X, for test_codec.cpp and test_command_executor.cpp
     python tests/wp3_abhi/check_with_simon.py --code X        use his code in folder X, not in gs/
 
 Responsibilities
