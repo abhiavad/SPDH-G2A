@@ -14,7 +14,7 @@ The Uno receives telecommands from the STM32 over CAN, repairs or refuses damage
 
 ## Status
 
-- **Tested:** on a computer, on a simulated Uno processor, and on a real Uno R3 over USB. The tests on the real Uno were done with v0.7.
+- **Tested:** on a computer, on a simulated Uno processor, and on a real Uno R3 over USB. Tests 1 and 2 on the real Uno were done with v0.7, test 3 with v0.7 and v0.9.
 - **Not tested yet:** everything on a real CAN bus. The CAN module is not there yet, and its crystal value (P-02) is not filled in.
 - **Not final:** Lucho's WP4 code is a draft, and the open points below need a decision.
 
@@ -203,7 +203,7 @@ Choose the board **Arduino Uno** and its port, and set the Serial Monitor to 115
 | 2. Storage | Upload `bringup/storage_check/storage_check.ino`. `s` shows the state, `p` prepares the memory, `t` runs the test. **`p` erases EEPROM addresses 0 to 287** | `Passed`. Save times 473, 378 and 30 ms |
 | 3. The whole program over USB | Set `WP3_USB_TEST` to `1` in `src/wp3_config.h` and upload `wp3-arduino.ino`. `a` runs all tests, `w` and `x` make the program hang, `v` shows every frame. Set it back to `0` afterwards | `Passed 21 of 21`, longest loop 395 ms. The watchdog restarted the board both times, and the saved command was finished |
 
-Since v0.7, one function that writes 4-byte numbers was replaced by Lucho's. Test 3 has to be repeated for that.
+Since v0.7, one function that writes 4-byte numbers was replaced by Lucho's. Test 3 passed again with v0.9, with the same results.
 
 In test 3 a small stand-in on the same Uno plays the STM32. It covers these tests of the page "Integration and verification" in part:
 
