@@ -1,7 +1,10 @@
 #!/bin/sh
 # Origin: written with AI (Claude) for Abhi. ORIGIN.md says what came from whom.
 # Builds and runs the computer tests. Needs g++ and Python. On Windows: run it in Git Bash.
+#   sh tests/run_tests.sh              everything
+#   sh tests/run_tests.sh tc_receiver  the modules up to and including tc_receiver, then stop
 cd "$(dirname "$0")/.." || exit 1
+LAST=$1
 mkdir -p build
 T=tests/wp3_abhi
 JOS=$(ls src/wp2_jos/*.cpp)
@@ -30,7 +33,7 @@ for p in python3 python py; do
     if "$p" -c "" > /dev/null 2>&1; then PYTHON=$p; break; fi
 done
 [ -n "$PYTHON" ] || { echo "error: Python not found"; exit 1; }
-"$PYTHON" -I tools/check_diagrams.py || exit 1
+[ -n "$LAST" ] || "$PYTHON" -I tools/check_diagrams.py || exit 1
 "$PYTHON" -I $T/check_with_simon.py --reference build/simon_reference.h || exit 1
 
 # The teammates' code first, unchanged: everything else uses it.
@@ -51,6 +54,7 @@ module() {
     add "$@" $T/modules/test_$name.cpp
     compile_and_run test_$name -Wshadow -I$LAYERS/src/wp4_lucho \
         $LAYERS/$T/modules/test_$name.cpp $(find $LAYERS/src -name '*.cpp')
+    [ "$name" != "test_$LAST" ] || exit 0
 }
 P=src/wp3_abhi/program
 add src/wp2_jos/* src/wp4_lucho/* tests/wp4_lucho/fake_memory.h $P/icd.h $P/wp3_config.h $T/check.h
@@ -64,6 +68,7 @@ module telemetry        $P/telemetry.*
 module command_executor $P/command_executor.*
 module fault_hook       $P/fault_hook.*
 module wp4_store        $P/wp4_store.*
+if [ -n "$LAST" ]; then echo "There is no module $LAST in this list."; exit 1; fi
 
 # WP3 as a whole: the logic alone, with Lucho's code, and then the sketch in its three builds.
 compile_and_run test_logic -Wshadow -DWP3_FAULT_INJECTION=1 $T/test_logic.cpp $PROGRAM

@@ -201,7 +201,7 @@ No project document settles these, or two documents differ. The number stands in
 
 ### On a computer
 
-Needs `g++` and Python. Run `sh tests/run_tests.sh`, on Windows in Git Bash. Without `g++`, `python tools/take_updates.py --test` runs the part that needs only Python and the Arduino compiler.
+Needs `g++` and Python. Run `sh tests/run_tests.sh`, on Windows in Git Bash. Without `g++`, `python tools/take_updates.py --test` runs the part that needs only Python and the Arduino compiler. `sh tests/run_tests.sh tc_receiver` stops after the module that you name.
 
 | Test | Expected | What it checks |
 | --- | --- | --- |
