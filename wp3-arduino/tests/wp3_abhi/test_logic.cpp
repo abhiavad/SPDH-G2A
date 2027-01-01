@@ -196,29 +196,38 @@ static void testSenderRetries() {
     CHECK(count(b.sent(), 0x212) == 0);
 }
 
-static void testFaultInjection() {
+// The STM32 sends frames that are already damaged. [ICD 3.6 "Here we damage the data on purpose and check
+// that the receiver reacts correctly."]
+static void testDamagedFrames() {
     LogicBench b; b.boot(); b.run(2);
     const CanFrame startText = frameOf(0x100, {1, 2, 1, 0, 4, 2, 0x63, 0x89});
     const CanFrame data0 = frameOf(0x101, {2, 0, 0x14, 0x84, 0x13, 0x04, 0x06, 0x18});
     const CanFrame data1 = frameOf(0x101, {2, 1, 0x05, 0x50});
-    b.node.faults().arm(FAULT_FLIP_BITS, 0, 0, 0x0001, 1);    // 1484 -> 1485
-    b.give(startText); b.give(data0); b.give(data1, 40);
+    b.give(startText); b.give(frameOf(0x101, {2, 0, 0x14, 0x85, 0x13, 0x04, 0x06, 0x18}));  // 1484 -> 1485
+    b.give(data1, 40);
     CHECK((b.store.result == Bytes{0, 0, 0, 4, 0xF8, 0x8A}));
-    b.sent(); b.give(frameOf(0x102, {}));
-    auto s = b.sent(); CHECK(!s.empty() && s[0].data[5] == 1);  // one corrected codeword
-    b.run(60); b.sent();
+    // The STM32 is told in two ways: byte 5 of TM_STATUS, and byte 18 of the housekeeping, which comes by
+    // itself every 5 s. [ICD 3.4 "15-18 | 4 | FEC_CORRECTED_COUNT"]
+    b.sent(); b.give(frameOf(0x102, {}), 1);
+    auto s = b.sent(); CHECK(!s.empty() && s[0].id == 0x210 && s[0].data[5] == 1);
+    b.run(100); b.sent();
+    b.run(5000); s = b.sent();
+    CHECK(has(s, 0x213, {0xFF, 6, 0x10, 0x07, 0, 0, 0, 0}));
 
-    b.node.faults().arm(FAULT_FLIP_BITS, 0, 0, 0x0003, 1);    // 1484 -> 1487
-    b.give(startText); b.give(data0);
+    b.give(startText); b.give(frameOf(0x101, {2, 0, 0x14, 0x87, 0x13, 0x04, 0x06, 0x18}));  // 1484 -> 1487
     CHECK(has(b.sent(), 0x111, {2, 0, 2}));
     b.give(data0); CHECK(has(b.sent(), 0x110, {2, 0, 0}));    // retry succeeds
     b.give(data1, 40); b.sent();
 
-    int offers = b.store.offers;
-    b.node.faults().arm(FAULT_MESSAGE_CRC, 0, 0, 0x0001, 1);  // DEA2 -> DEA3
-    b.give(START_A); b.give(DATA_A, 40);
+    const int offers = b.store.offers;
+    b.give(frameOf(0x100, {1, 1, 3, 0, 3, 1, 0xDE, 0xA3}));   // DEA2 -> DEA3
+    b.give(DATA_A, 40);
     CHECK(has(b.sent(), 0x111, {1, 0xFE, 1})); CHECK(b.store.offers == offers);
+}
 
+// Frames that do not arrive: only the fault hook can make that here.
+static void testLostFrames() {
+    LogicBench b; b.boot(); b.run(2);
     b.node.faults().arm(FAULT_LOSE_ACK_STORED, 0, 0, 0, 1);
     b.give(START_A); b.give(DATA_A, 40); CHECK(count(b.sent(), 0x113) == 0);
     int calls = b.out.calls; b.store.next = {true, 1};
@@ -247,6 +256,6 @@ static void testBlockedBus() {
 int main() {
     testReferenceA(); testReferenceB(); testReferenceC();
     testReceptionErrors(); testStoreAnswers(); testRecoveryAfterReset(); testCommands();
-    testHeartbeat(); testSenderRetries(); testFaultInjection(); testBlockedBus();
+    testHeartbeat(); testSenderRetries(); testDamagedFrames(); testLostFrames(); testBlockedBus();
     return report("Program tests");
 }

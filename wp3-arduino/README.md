@@ -75,6 +75,18 @@ WP3 tasks: 1 MCP2515 setup, 2 CAN reception and reassembly, 3 Hamming, CRC and v
 | Damaged storage | Refuses every command with NACK `0D` and reports health "error" | Lucho's `fdir`, `telemetry` |
 | The STM32 is silent | Reports error `11` and health "degraded" | `telemetry` |
 
+**Damage in a command from the STM32, by place.** It does not matter who or what caused it. `test_tc_receiver` tries every single wrong bit in all three frames of an ICD example: the message always arrives in the end, and a wrong one is never accepted.
+
+| Damaged part | What the Uno does |
+| --- | --- |
+| Codeword, one wrong bit | Repairs it. The STM32 sees the count in the housekeeping, every 5 s, and in `TM_STATUS` |
+| Codeword, two wrong bits or an unused bit | Asks for that segment again: NACK `02` |
+| Segment number | Asks for the expected segment: NACK `03` |
+| Message ID in a data frame | No answer, as the ICD says. The STM32 sends it again after 250 ms |
+| Message ID or CRC in the START | Found later. The message is asked for again with `01`, or stops after 2 s with `09` |
+| Version, flags or length in the START | Refuses it: NACK `05`, `0F` or `04` (P-34) |
+| Short frames: requests, acknowledgements, heartbeat | The ICD relies on the CRC of the CAN chip. A wrong size is ignored (P-20) |
+
 ## Storage: how it works with Lucho's code
 
 - Lucho's code decides whether a command is new, a duplicate, stale or refused, and what happens after a restart. `wp4_store` only translates.
@@ -192,6 +204,7 @@ No project document settles these, or two documents differ. The number stands in
 | P-31 | What "4 attempts in total" means for a result of several frames | 4 per frame and 4 per message. In the worst case `TM_START` goes out 16 times | Jos and Abhi | `retrySegment()` and `retryMessage()` in `tm_sender.cpp` |
 | P-32 | Restart when the last command was already finished. The ICD says "Return the saved result" | The result is sent when the STM32 asks for it, not by itself | Jos and Abhi | `UnoNode::begin()`, `Wp4Store::begin()` |
 | P-33 | A refused RESULT_REQ: is it the "last error" in the reports? | Yes, like every other NACK | Jos and Abhi | `UnoNode::refuse()` |
+| P-34 | A damaged version, flags or length in a START. The ICD gives the NACK codes `05`, `0F` and `04`, but does not say that the STM32 may try again after them | The Uno refuses it. The computer test lets the STM32 send the message again | Jos and Abhi | `onStart()` in `tc_receiver.cpp` |
 
 **Two limits of the Adafruit library to test first with the module**
 
@@ -210,8 +223,8 @@ Needs `g++` and Python. Run `sh tests/run_tests.sh`, on Windows in Git Bash. Wit
 | `check_with_simon.py` | 42 checks, 0 problems | The ICD values, and the answer to each command, against Simon's code |
 | `test_codec` | 67792 checks, 0 different | Jos's code against Simon's, for every codeword with one and two wrong bits |
 | Lucho's own tests | 85837 checks, 0 wrong | His storage code |
-| One module at a time (`modules/`) | `can_frame` 13, `diagnostics` 11, `command_check` 24, `tc_receiver` 19, `tm_sender` 28, `send_queue` 9, `telemetry` 16, `command_executor` 7, `fault_hook` 24, `wp4_store` 18 checks, 0 failed | Each module with only the modules below it. A module that needs a higher one does not build |
-| `test_logic` | 96 checks, 0 failed | The program without hardware: the reference frames A, B and C of the ICD, errors, timeouts, retries, a blocked bus |
+| One module at a time (`modules/`) | `can_frame` 13, `diagnostics` 11, `command_check` 24, `tc_receiver` 23, `tm_sender` 28, `send_queue` 9, `telemetry` 16, `command_executor` 7, `fault_hook` 24, `wp4_store` 18 checks, 0 failed | Each module with only the modules below it. A module that needs a higher one does not build |
+| `test_logic` | 97 checks, 0 failed | The program without hardware: the reference frames A, B and C of the ICD, errors, timeouts, retries, a blocked bus |
 | `test_storage` | 66 checks, 0 failed | The program with Lucho's code: a restart in every state, a power cut after every written byte, damaged memory |
 | `test_usb_tests` | 20 checks, 0 failed | The USB tests themselves, with an EEPROM as slow as the real one |
 | `test_real_program` | 36 and 6 checks, 0 failed | The whole sketch and the CAN check, with the real library and a simulated MCP2515 |
