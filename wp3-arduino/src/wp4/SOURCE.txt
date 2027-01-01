@@ -1,0 +1,6 @@
+Unchanged copy of a teammate's code. Do not edit it: tools/take_updates.py replaces it.
+from: Lucho (storage)
+branch: origin/wp4-fdir-draft
+commit: b31d749
+folder: WP4-draft
+fingerprint: f5dabc6b606e913e
