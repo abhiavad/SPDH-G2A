@@ -252,7 +252,7 @@ Built with Arduino CLI and AVR core 1.8.6. In simavr 1.6, a simulated ATmega328P
 | `s` | Shows the state of the storage | Ready (v1.0) |
 | `p` | Prepares the storage. **Erases EEPROM addresses 0 to 287** | Done (v0.7) |
 | `t` | Measures the save times, then restarts. **Writes to the storage** | Passed: 473, 378 and 30 ms (v0.7) |
-| `a` | Runs the whole program through 21 tests. A small stand-in on the same Uno plays the STM32 | 21 of 21, longest loop 395 ms (v1.0) |
+| `a` | Runs the whole program through 23 tests. A small stand-in on the same Uno plays the STM32, and damages some of its frames on the way | 21 of 21, longest loop 395 ms (v1.0, which had 21 tests) |
 | `w`, `x` | Lets the program hang, before or after a command has started | The watchdog restarted the board and the saved command was finished, both times (v1.0) |
 | `v` | Shows every frame, or stops showing them | - |
 
@@ -264,7 +264,7 @@ These tests cover the page "Integration and verification" in part. No V-test is 
 | --- | --- | --- |
 | V-01/02 | Short commands and 100 characters | The way from the ground station |
 | V-03/04 | Lost segment, lost ACK | Loss on a real bus |
-| V-05/06/07 | One wrong bit, two wrong bits, wrong CRC | The STM32 side |
+| V-05/06/07 | One wrong bit, two wrong bits, wrong CRC, in frames that arrive damaged | The STM32 side |
 | V-10 | Status request | Display at the ground station |
 | V-13, V-17 | Restart after ACK_STORED and during PROCESSING | Restart while the real STM32 is waiting |
 | V-15/16 | Lost ACK_STORED. RESULT_REQ returns the saved result | Lost DONE between STM32 and ground station |

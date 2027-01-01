@@ -4,6 +4,7 @@
  * Responsibilities
  *   - be the CanPort of the program, so that all other source files run unchanged
  *   - send one message as the STM32 would: one frame, wait for the ACK, retry after 250 ms
+ *   - damage one frame on the way, when a test asks for it
  *   - answer heartbeats and confirm telemetry
  *   - tell the tests what happened, through the functions at the end of the class
  * Not here
@@ -36,6 +37,8 @@ protected:
     // `startOnly`: send the START frame and then stay silent.
     void sendMessage(uint8_t type, uint8_t msgId, uint8_t length, bool startOnly);  // content in payload_
     void sendRequest(uint16_t id, uint8_t msgId);  // RESULT_REQ or STATUS_REQ
+    // The next frame with this CAN ID arrives damaged: `wrongBits` are the changed bits of one byte.
+    void damageNext(uint16_t id, uint8_t byte, uint8_t wrongBits);
     void stop() { step_ = IDLE; }
     bool idle() const { return step_ == IDLE; }
     bool waitsForAnswer() const { return step_ == WAIT_ANSWER; }
@@ -52,6 +55,7 @@ protected:
     uint8_t  events_;
     uint8_t  lastNack_;
     bool     statusSeen_;     // TM_STATUS
+    uint8_t  statusRepaired_; // the repaired codewords in it
     bool     heartbeatSeen_;
     uint8_t  health_;         // from the heartbeat
     uint8_t  lastId_;         // the last saved ID, FF = none
@@ -82,6 +86,9 @@ private:
     uint8_t  seq_;
     uint8_t  attempts_;
     uint32_t pieceMs_;  // last frame sent
+    uint16_t damagedId_;  // 0 = none
+    uint8_t  damagedByte_;
+    uint8_t  wrongBits_;
 
     uint8_t  tmNext_;
 

@@ -45,7 +45,7 @@ int main(int argc, char**) {
     }
 
     Serial.typed = "a\n"; run(40000);
-    CHECK(says("Passed 21 of 21") && !says("FAIL"));
+    CHECK(says("Passed 23 of 23") && !says("FAIL"));
     if (failures || argc > 1) printf("%s", uno.serial.c_str());
     Serial.typed = "t"; run(5);
     CHECK(says("Nothing was changed"));
@@ -55,7 +55,7 @@ int main(int argc, char**) {
         restart();
         CHECK(says("OK    After the restart") && !says("FAIL"));
         Serial.typed = "a"; run(40000);  // and everything still works
-        CHECK(says("Passed 21 of 21"));
+        CHECK(says("Passed 23 of 23"));
     }
     CHECK(!EEPROM.outside);
     return report("USB tests");

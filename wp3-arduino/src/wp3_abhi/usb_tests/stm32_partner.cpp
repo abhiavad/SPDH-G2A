@@ -5,9 +5,9 @@
 #include <string.h>
 
 Stm32Partner::Stm32Partner()
-    : msgId_(0), events_(0), lastNack_(0), statusSeen_(false), heartbeatSeen_(false), health_(0),
+    : msgId_(0), events_(0), lastNack_(0), statusSeen_(false), statusRepaired_(0), heartbeatSeen_(false), health_(0),
       lastId_(icd::MSG_ID_NONE), nowMs_(0), step_(IDLE), type_(0), length_(0), startOnly_(false),
-      seq_(0), attempts_(0), pieceMs_(0), tmNext_(0), inboxCount_(0) {}
+      seq_(0), attempts_(0), pieceMs_(0), damagedId_(0), damagedByte_(0), wrongBits_(0), tmNext_(0), inboxCount_(0) {}
 
 // ==========================================================
 // SEND A MESSAGE
@@ -73,7 +73,18 @@ void Stm32Partner::checkTimeouts(uint32_t nowMs) {
 // FRAMES TO AND FROM THE PROGRAM
 // ==========================================================
 
-void Stm32Partner::give(const CanFrame& frame) {
+void Stm32Partner::damageNext(uint16_t id, uint8_t byte, uint8_t wrongBits) {
+    damagedId_ = id;
+    damagedByte_ = byte;
+    wrongBits_ = wrongBits;
+}
+
+void Stm32Partner::give(const CanFrame& sent) {
+    CanFrame frame = sent;
+    if (frame.id == damagedId_) {
+        frame.data[damagedByte_] ^= wrongBits_;
+        damagedId_ = 0;  // only once, so that the next try is good
+    }
     onFrame('>', frame);
     if (inboxCount_ < sizeof(inbox_) / sizeof(inbox_[0])) inbox_[inboxCount_++] = frame;
 }
@@ -95,7 +106,7 @@ bool Stm32Partner::send(const CanFrame& frame) {
         case icd::ID_NACK:           onNack(frame); break;
         case icd::ID_ACK_STORED:     onAckStored(frame); break;
         case icd::ID_HEARTBEAT_NANO: onHeartbeat(frame); break;
-        case icd::ID_TM_STATUS:      statusSeen_ = true; break;
+        case icd::ID_TM_STATUS:      statusSeen_ = true; statusRepaired_ = frame.data[5]; break;
         case icd::ID_TM_START:       onTelemetryStart(frame); break;
         case icd::ID_TM_DATA:        onTelemetryData(frame); break;
         default: break;  // TC_RESULT: the DONE message that follows has the same code and more

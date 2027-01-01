@@ -42,7 +42,7 @@ private:
         const __FlashStringHelper* name;
         Message message;
         Id      id;
-        char    fault;    // digit for the fault hook, 0 = none
+        char    fault;    // see makeFault(), 0 = none
         uint8_t events;   // exactly these events
         uint8_t nack;     // exactly this NACK code, 0 = none
         bool    refused;  // true = ends with the NACK, false = ends with a result
@@ -52,6 +52,7 @@ private:
     void readLetter();
     bool canStart();
     void startTest(const Test& test);
+    void makeFault(char fault);
     uint8_t fillPayload(Message message);  // returns the length
     void finishTest(bool ok);
     bool resultIsRight() const;

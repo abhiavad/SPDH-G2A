@@ -12,7 +12,7 @@
 
 // [INT "Verification matrix"] gives the V-numbers. V-tests that need real CAN or both boards
 // are not passed by this series: README.md says what is covered only partly.
-static const uint8_t TEST_COUNT = 21;
+static const uint8_t TEST_COUNT = 23;
 
 UsbTests::Test UsbTests::testNumber(uint8_t number) {
     switch (number) {
@@ -26,22 +26,25 @@ UsbTests::Test UsbTests::testNumber(uint8_t number) {
         // Repeats: [INT "Duplicate acknowledged without executing again; result recovered."]
         case 7:  return {F("Same message again: saved result"), TEXT_100, SAME_ID, 0, STORED_TWICE, 0, false};
         case 8:  return {F("RESULT_REQ: saved result"), ASK_RESULT, SAME_ID, 0, 0, 0, false};
-        // Faults: [INT "Single-bit, double-bit, CRC errors"] and [INT "V-03/04"]
-        case 9:  return {F("Fault 1, one wrong bit: repaired"), GET_OUTPUT, NEW_ID, '1', 0, 0, false};
-        case 10: return {F("Fault 2, two wrong bits: NACK 02, retry"), GET_OUTPUT, NEW_ID, '2', SENT_AGAIN, icd::ERR_HAMMING, false};
-        case 11: return {F("Fault 3, wrong CRC: NACK 01, retry"), GET_OUTPUT, NEW_ID, '3', SENT_AGAIN, icd::ERR_CRC, false};
-        case 12: return {F("Fault 4, lost segment: retry"), GET_OUTPUT, NEW_ID, '4', SENT_AGAIN, 0, false};
-        case 13: return {F("Fault 5, lost ACK: not added twice"), TEXT_100, NEW_ID, '5', SENT_AGAIN | DUPLICATE_ACK, 0, false};
-        case 14: return {F("Fault 6, lost ACK_STORED: not done twice"), GET_OUTPUT, NEW_ID, '6', SENT_AGAIN | STORED_TWICE, 0, false};
+        // Damaged on the way: [INT "Single-bit, double-bit, CRC errors"]
+        case 9:  return {F("STM32 frame with 1 wrong bit: repaired"), GET_OUTPUT, NEW_ID, 'b', 0, 0, false};
+        case 10: return {F("2 wrong bits: NACK 02, sent again"), GET_OUTPUT, NEW_ID, 'd', SENT_AGAIN, icd::ERR_HAMMING, false};
+        case 11: return {F("Wrong CRC: NACK 01, sent again"), GET_OUTPUT, NEW_ID, 'c', SENT_AGAIN, icd::ERR_CRC, false};
+        case 12: return {F("Wrong segment number: NACK 03, sent again"), GET_OUTPUT, NEW_ID, 's', SENT_AGAIN, icd::ERR_SEQUENCE, false};
+        case 13: return {F("Wrong message ID: ignored, sent again"), GET_OUTPUT, NEW_ID, 'm', SENT_AGAIN, 0, false};
+        // Lost on the way: [INT "V-03/04"]
+        case 14: return {F("Fault 4, lost segment: retry"), GET_OUTPUT, NEW_ID, '4', SENT_AGAIN, 0, false};
+        case 15: return {F("Fault 5, lost ACK: not added twice"), TEXT_100, NEW_ID, '5', SENT_AGAIN | DUPLICATE_ACK, 0, false};
+        case 16: return {F("Fault 6, lost ACK_STORED: not done twice"), GET_OUTPUT, NEW_ID, '6', SENT_AGAIN | STORED_TWICE, 0, false};
         // Refusals: the codes of [ICD 3.5 "Error codes"]
-        case 15: return {F("Half a message: NACK 09 after 2 s"), ONLY_START, NEW_ID, 0, 0, icd::ERR_MESSAGE_TIMEOUT, true};
-        case 16: return {F("Unknown command: NACK 06"), UNKNOWN_COMMAND, NEW_ID, 0, 0, icd::ERR_COMMAND, true};
-        case 17: return {F("Text with a space: NACK 0A"), BAD_CHARACTER, NEW_ID, 0, 0, icd::ERR_CHARACTER, true};
-        case 18: return {F("Old ID: NACK 16"), PING, OLD_ID, 0, 0, icd::ERR_UNKNOWN_ID, true};
-        case 19: return {F("Same ID, other command: NACK 13"), PING, SAME_ID, 0, 0, icd::ERR_ID_CONFLICT, true};
+        case 17: return {F("Half a message: NACK 09 after 2 s"), ONLY_START, NEW_ID, 0, 0, icd::ERR_MESSAGE_TIMEOUT, true};
+        case 18: return {F("Unknown command: NACK 06"), UNKNOWN_COMMAND, NEW_ID, 0, 0, icd::ERR_COMMAND, true};
+        case 19: return {F("Text with a space: NACK 0A"), BAD_CHARACTER, NEW_ID, 0, 0, icd::ERR_CHARACTER, true};
+        case 20: return {F("Old ID: NACK 16"), PING, OLD_ID, 0, 0, icd::ERR_UNKNOWN_ID, true};
+        case 21: return {F("Same ID, other command: NACK 13"), PING, SAME_ID, 0, 0, icd::ERR_ID_CONFLICT, true};
         // Telemetry: [INT "Status request / missing heartbeat"]
-        case 20: return {F("GET_FAULT_COUNTERS: repair is counted"), GET_COUNTERS, NEW_ID, 0, 0, 0, false};
-        default: return {F("STATUS_REQ: status and housekeeping"), ASK_STATUS, NEW_ID, 0, 0, 0, false};
+        case 22: return {F("GET_FAULT_COUNTERS: repair is counted"), GET_COUNTERS, NEW_ID, 0, 0, 0, false};
+        default: return {F("STATUS_REQ: both reports show the repair"), ASK_STATUS, NEW_ID, 0, 0, 0, false};
     }
 }
 
@@ -174,13 +177,26 @@ void UsbTests::startTest(const Test& test) {
     uint8_t id = lastId_;
     if (test.id == NEW_ID) id = (uint8_t)(lastId_ + 1);  // FF + 1 = 00, the first ID
     if (test.id == OLD_ID) id = (uint8_t)(lastId_ - 1);
-    if (test.fault) faults_->armByDigit(test.fault);
+    if (test.fault) makeFault(test.fault);
 
     if (test.message == ASK_RESULT) return sendRequest(icd::ID_RESULT_REQ, id);
     if (test.message == ASK_STATUS) return sendRequest(icd::ID_STATUS_REQ, id);
     const bool isText = test.message == TEXT_100 || test.message == BAD_CHARACTER;
     const uint8_t length = fillPayload(test.message);
     sendMessage(isText ? icd::TYPE_TEST_DATA : icd::TYPE_TC, id, length, test.message == ONLY_START);
+}
+
+// Damage is made by the partner, before the frame reaches the program, as on a real bus. A lost frame is
+// made by the fault hook of the program. Byte 2 and 3 of a DATA frame are the first codeword.
+void UsbTests::makeFault(char fault) {
+    switch (fault) {
+        case 'b': return damageNext(icd::ID_TC_DATA, 3, 0x04);  // position 3: data bit 0 [ICD 3.5 "Data bits"]
+        case 'd': return damageNext(icd::ID_TC_DATA, 3, 0x0C);
+        case 'c': return damageNext(icd::ID_TC_START, icd::START_CRC + 1, 0x01);
+        case 's': return damageNext(icd::ID_TC_DATA, 1, 0x01);
+        case 'm': return damageNext(icd::ID_TC_DATA, 0, 0x40);
+        default: faults_->armByDigit(fault);
+    }
 }
 
 void UsbTests::finishTest(bool ok) {
@@ -232,7 +248,9 @@ void UsbTests::onTelemetry(uint8_t type) {
         const bool right = tmStart_[icd::START_MSG_ID] == icd::MSG_ID_HOUSEKEEPING &&
                            tmStart_[icd::START_LENGTH_LOW] == icd::HOUSEKEEPING_SIZE &&
                            tm_[0] == icd::NODE_NANO;
-        if (waitsForAnswer() && test_.message == ASK_STATUS) finishTest(right && statusSeen_);
+        // The repair of test 9. Bytes 15-18 of the record: [ICD 3.4 "FEC_CORRECTED_COUNT"]
+        const bool repairShown = statusRepaired_ != 0 && (tm_[15] | tm_[16] | tm_[17] | tm_[18]) != 0;
+        if (waitsForAnswer() && test_.message == ASK_STATUS) finishTest(right && statusSeen_ && repairShown);
         return;
     }
     if (!running_) {
