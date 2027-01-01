@@ -1,0 +1,6 @@
+Unchanged copy of a teammate's code. Do not edit it: tools/take_updates.py replaces it.
+from: Jos (CRC and Hamming)
+branch: origin/main
+commit: 6a44b6b
+folder: stm32-mbed/src
+fingerprint: b0fc1d42d20ffb97

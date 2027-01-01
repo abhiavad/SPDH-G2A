@@ -1,0 +1,7 @@
+build/
+__pycache__/
+*.zip
+*.bundle
+design/**/*.png
+design/**/*.svg
+*.jar
